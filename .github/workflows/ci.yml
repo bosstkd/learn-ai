@@ -191,6 +191,10 @@ jobs:
       - name: Rapport d'isolation dans le résumé
         if: always()
         run: python3 scripts/runner-isolation-report.py check runner-isolation-report.json --summary >> "$GITHUB_STEP_SUMMARY" || true
+      # Story #324 : la preuve réelle est CONSERVÉE : registre acceptance/runner-isolation-evidence.json (exécution,
+      # contrôles prouvés, empreintes des sources surveillées), joint à l'artefact, à committer par une personne.
+      - name: Registre de preuve d'isolation (à committer)
+        run: python3 scripts/runner-isolation-report.py record runner-isolation-report.json --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --evidence runner-isolation-evidence.json
       - name: Rapport d'isolation (artefact)
         if: always()
         uses: actions/upload-artifact@v4
@@ -198,6 +202,7 @@ jobs:
           name: runner-isolation-report
           path: |
             runner-isolation-report.json
+            runner-isolation-evidence.json
             runner-service/target/surefire-reports/
 
   images:

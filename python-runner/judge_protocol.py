@@ -21,7 +21,25 @@ tests et ne charge jamais le code de l'apprenant. Entre les deux, des lignes JSO
 - story #302, EXCEPTIONS DE L'APPRENANT : une classe d'exception du code de l'apprenant (tag "x") devient chez le
   juge une classe MIROIR de même nom, dérivée du miroir de sa classe parente de l'apprenant puis de la classe native
   la plus proche : `except InsufficientFunds`, `type(e).__name__`, `isinstance(e, ValueError)` et les attributs de
-  l'exception (relus chez l'apprenant) gardent leur sens ; ses arguments simples passent par valeur.
+  l'exception (relus chez l'apprenant) gardent leur sens ; ses arguments simples passent par valeur ;
+- story #325, OBJETS DU TEST : une instance d'une classe définie par un test, cette classe elle-même, ou un itérateur
+  du juge (générateur, itérateur natif) passés au code de l'apprenant deviennent chez lui un `JudgeObject` (tag "o") :
+  chaque opération (attribut PUBLIC, appel, opérateurs, itération...) s'exécute DANS LE JUGE (`JudgeLink.object_op` ;
+  jamais un attribut commençant par « _ », jamais un module ni une classe quelconque) ; rendu au juge, c'est le même
+  objet (identité conservée) ;
+- story #325, TABLEAUX NUMÉRIQUES : un tableau numpy (ou un scalaire numpy) de booléens, entiers ou flottants passe
+  PAR VALEUR (tag "a" : type, forme, valeurs) et devient un vrai tableau du numpy DU JUGE (`arrays`) : les outils de
+  comparaison des tests (numpy.array_equal...) ne sont jamais ceux, modifiables, de l'apprenant ; sans numpy chez le
+  juge, il reste une référence ;
+- story #327, TABLES pandas : une DataFrame ou une Series dont les valeurs, l'index et les noms sont simples
+  (colonnes de booléens/entiers/flottants, ou colonnes « object » de valeurs simples) passe PAR VALEUR (tag "p" :
+  nature, index, colonnes) et devient une vraie table du pandas DU JUGE (`frames`) : pandas.testing,
+  DataFrame.equals... comparent alors des données, sans aller-retour vers l'apprenant ; sans pandas chez le juge, ou
+  table d'un autre type (dates, catégories...), elle reste une référence ; dans l'autre sens, une table d'un test
+  devient chez l'apprenant une table de SON pandas (dictionnaire de listes / liste sans pandas) ;
+- story #325, SORTIE AU FIL DE L'EAU : la sortie affichée par l'apprenant est transmise au juge dès qu'elle est écrite
+  (message ["out", texte, tronqué], `LearnerLink.output`, cumulée par `Channel.output_text`) : un apprenant relancé
+  après un délai ne fait plus perdre la sortie des précédents.
 
 Les messages du processus apprenant ne sont jamais crus : chaque valeur est relue strictement (`from_wire`), une
 ligne illisible est ignorée, une rupture (tube fermé, ligne trop longue) => `LearnerGone`.
@@ -50,6 +68,11 @@ DENIED_CALLBACKS = frozenset((
     "type", "object", "super", "classmethod", "staticmethod", "property",
 ))
 SAFE_CALLBACK_TYPES = (int, float, str, bool, bytes, list, tuple, dict, set, frozenset)
+# Story #325 : nom du module des portées de test (classes définies par un test : `__module__` == TEST_MODULE).
+TEST_MODULE = "__test__"
+MAX_OUTPUT_CHARS = 4000
+ARRAY_KINDS = frozenset("biuf")
+MAX_ARRAY_DIMENSIONS = 32
 
 
 class WireError(ValueError):
@@ -107,11 +130,161 @@ def _digits(text):
     return 0 < len(body) <= MAX_INT_DIGITS and body.isascii() and body.isdigit()
 
 
-SPECIAL_TAGS = ("j", "x", "m")
+SPECIAL_TAGS = ("j", "x", "m", "o", "a", "p")
+FRAME_KINDS = ("frame", "series")
+OBJECT_DTYPE = "O"
+
+
+def valid_dtype(text):
+    """Type d'un tableau transmis : booléens, entiers ou flottants d'au plus 16 octets ("<i8", "|b1"...). Pur."""
+    if type(text) is not str or not 2 <= len(text) <= 4:
+        return False
+    body = text[1:] if text[0] in "<>|=" else text
+    return len(body) >= 2 and body[0] in ARRAY_KINDS and body[1:].isdigit() and 0 < int(body[1:]) <= 16
+
+
+def array_parts(body):
+    """Story #325 (pur) : corps d'un tag "a" [type, forme|None, valeurs, référence] contrôlé -> (type, forme,
+    valeurs, référence) ; forme None = scalaire (une valeur). Toute forme inattendue => WireError."""
+    if type(body) is not list or len(body) != 4:
+        raise WireError("malformed array")
+    dtype, shape, values, ref = body
+    if not valid_dtype(dtype) or type(values) is not list or type(ref) is not int \
+            or not 0 <= ref < MAX_REFERENCES:
+        raise WireError("malformed array")
+    if shape is None:
+        size = 1
+    else:
+        if type(shape) is not list or len(shape) > MAX_ARRAY_DIMENSIONS \
+                or any(type(n) is not int or not 0 <= n <= MAX_WIRE_ITEMS for n in shape):
+            raise WireError("malformed array")
+        size = 1
+        for n in shape:
+            size *= n
+    if size != len(values) or size > MAX_WIRE_ITEMS:
+        raise WireError("malformed array")
+    return dtype, shape, values, ref
+
+
+def array_values(values):
+    """Valeurs d'un tableau transmis (formes "b", "i", "f" seulement) -> liste de VRAIS bool/int/float. Pur."""
+    plain = []
+    for item in values:
+        value = from_wire(item, _no_reference)
+        if type(value) not in (bool, int, float):
+            raise WireError("malformed array")
+        plain.append(value)
+    return plain
+
+
+def _no_reference(number):
+    raise WireError("unexpected reference")
+
+
+def nested(values, shape):
+    """Valeurs à plat -> listes imbriquées de la forme donnée (scalaire si forme None). Pur."""
+    if shape is None:
+        return values[0]
+    if not shape:
+        return values[0]
+    if len(shape) == 1:
+        return list(values)
+    step = len(values) // shape[0] if shape[0] else 0
+    return [nested(values[i * step:(i + 1) * step], shape[1:]) for i in range(shape[0])]
+
+
+def numpy_array(dtype, shape, values, modules=None):
+    """Tableau du numpy DÉJÀ CHARGÉ par ce processus (jamais importé ici) ; listes imbriquées sans numpy."""
+    numpy = (modules if modules is not None else sys.modules).get("numpy")
+    if numpy is None:
+        return nested(values, shape)
+    data = numpy.array(values, dtype=numpy.dtype(dtype))
+    return data.reshape(shape) if shape is not None else data[0]
+
+
+def _plain(wire, allowed):
+    """Valeur transmise SIMPLE d'un type permis (`allowed`) ; sinon WireError. Pur."""
+    value = from_wire(wire, _no_reference)
+    if type(value) not in allowed:
+        raise WireError("malformed table")
+    return value
+
+
+_LABEL_TYPES = (type(None), bool, int, float, str, tuple)
+_CELL_TYPES = {OBJECT_DTYPE: (type(None), bool, int, float, str)}
+
+
+def _label(wire):
+    """Nom de colonne / valeur d'index : valeur simple HACHABLE (n-uplets de valeurs simples compris). Pur."""
+    value = _plain(wire, _LABEL_TYPES)
+    try:
+        hash(value)
+    except TypeError:
+        raise WireError("malformed table") from None
+    return value
+
+
+def frame_parts(body):
+    """Story #327 (pur) : corps d'un tag "p" [nature, index, colonnes, référence] contrôlé -> (nature, index,
+    colonnes, référence) en VRAIES valeurs : nature "frame"|"series" ; index None (index par défaut 0..n-1) ou
+    (nom, [valeurs]) ; colonnes [(nom, type, [valeurs])] (une seule pour une Series), type = type numpy simple
+    ("<i8"...) ou "O" (valeurs simples). Longueurs égales, au plus MAX_WIRE_ITEMS valeurs. Sinon WireError."""
+    if type(body) is not list or len(body) != 4:
+        raise WireError("malformed table")
+    kind, index, columns, ref = body
+    if kind not in FRAME_KINDS or type(columns) is not list or type(ref) is not int \
+            or not 0 <= ref < MAX_REFERENCES or (kind == "series" and len(columns) != 1):
+        raise WireError("malformed table")
+    total = 0
+    if index is not None:
+        if type(index) is not list or len(index) != 2 or type(index[1]) is not list:
+            raise WireError("malformed table")
+        total += len(index[1])
+        if total > MAX_WIRE_ITEMS:
+            raise WireError("malformed table")
+        index = (_label(index[0]), [_label(item) for item in index[1]])
+    plain_columns, length = [], None
+    for column in columns:
+        if type(column) is not list or len(column) != 3 or type(column[2]) is not list:
+            raise WireError("malformed table")
+        name, dtype, values = column
+        if dtype != OBJECT_DTYPE and not valid_dtype(dtype):
+            raise WireError("malformed table")
+        total += len(values) + 1
+        if total > MAX_WIRE_ITEMS or (length is not None and len(values) != length):
+            raise WireError("malformed table")
+        length = len(values)
+        allowed = _CELL_TYPES.get(dtype, (bool, int, float))
+        plain_columns.append((_label(name), dtype, [_plain(item, allowed) for item in values]))
+    if index is not None and length is not None and len(index[1]) != length:
+        raise WireError("malformed table")
+    return kind, index, plain_columns, ref
+
+
+def pandas_object(kind, index, columns, modules=None):
+    """Story #327 : table du pandas DÉJÀ CHARGÉ par ce processus (jamais importé ici) d'après `frame_parts` ; sans
+    pandas : liste (Series) ou dictionnaire {colonne: liste} (DataFrame)."""
+    modules = modules if modules is not None else sys.modules
+    pandas, numpy = modules.get("pandas"), modules.get("numpy")
+    if pandas is None or numpy is None:
+        if kind == "series":
+            return list(columns[0][2])
+        return {name: list(values) for name, _, values in columns}
+    labels = None if index is None else pandas.Index(index[1], name=index[0])
+
+    def series(name, dtype, values):
+        kind_of = object if dtype == OBJECT_DTYPE else numpy.dtype(dtype)
+        return pandas.Series(values, dtype=kind_of, name=name, index=labels)
+    if kind == "series":
+        return series(*columns[0])
+    frame = pandas.DataFrame({position: series(None, dtype, values)
+                              for position, (_, dtype, values) in enumerate(columns)}, index=labels)
+    frame.columns = pandas.Index([name for name, _, _ in columns])
+    return frame
 
 
 def from_wire(value, resolve, depth=0, special=None):
-    """Forme du protocole -> VRAIS objets de ce processus ; ["r", n] => `resolve(n)` ; tags "j", "x", "m" =>
+    """Forme du protocole -> VRAIS objets de ce processus ; ["r", n] => `resolve(n)` ; tags "j", "x", "m", "o", "a" =>
     `special(tag, corps)` (absent : refusés). Toute forme inattendue => WireError. Pur (hors `resolve`/`special`)."""
     if type(value) is not list or not value or type(value[0]) is not str or depth > MAX_WIRE_DEPTH + 1:
         raise WireError("malformed value")
@@ -470,13 +643,67 @@ def exportable(value, builtins_dict):
     return False
 
 
+def judge_object_kind(value, module=TEST_MODULE, module_of=type.__dict__["__module__"].__get__):
+    """Story #325 (pur) : nature d'un objet du JUGE transmissible au code de l'apprenant par mandataire (tag "o") :
+    "class" (classe définie par un test), "instance" (instance d'une telle classe), "iterator" (générateur,
+    itérateur natif : seulement iter/next), None sinon (module, classe quelconque, exception, cadre...)."""
+    kind = type(value)
+    if kind is type:
+        if module_of(value) == module and not issubclass(value, BaseException):
+            return "class"
+        return None
+    if kind is types.GeneratorType:
+        return "iterator"
+    if type(kind) is type and module_of(kind) == module and not issubclass(kind, BaseException):
+        return "instance"
+    if type(kind) is type and module_of(kind) == "builtins" and class_name(kind).endswith("iterator") \
+            and "__next__" in kind.__dict__:
+        return "iterator"
+    return None
+
+
+OBJECT_UNARY = {"instance": frozenset(("len", "bool", "str", "repr", "hash", "iter", "next", "neg", "pos", "abs",
+                                       "int", "float", "index", "invert")),
+                "class": frozenset(("bool", "str", "repr", "hash")),
+                "iterator": frozenset(("iter", "next", "repr", "str", "bool"))}
+
+
+def public_name(name):
+    """Attribut accessible depuis le code de l'apprenant sur un objet du test : identifiant sans « _ » initial. Pur."""
+    return type(name) is str and name.isidentifier() and not name.startswith("_")
+
+
 class Channel:
     """Côté JUGE : envoi d'un message (json du juge), réception d'un message relu par le json du juge. Une ligne
     illisible est ignorée (au plus MAX_SKIPPED_LINES de suite) ; tube fermé ou ligne trop longue => LearnerGone."""
 
-    def __init__(self, read_fd, write_fd):
+    def __init__(self, read_fd, write_fd, output_limit=MAX_OUTPUT_CHARS):
         self.reader = LineReader(read_fd)
         self.write_fd = write_fd
+        self.output_parts, self.output_size, self.output_limit = [], 0, output_limit
+        self.output_truncated = False
+
+    def absorb(self, message):
+        """Story #325 : True si `message` est une sortie de l'apprenant (["out", texte, tronqué]), alors cumulée
+        (au plus `output_limit` caractères, toutes générations d'apprenant confondues)."""
+        if type(message) is not list or len(message) != 3 or message[0] != "out":
+            return False
+        text, truncated = message[1], message[2]
+        if type(text) is str:
+            room = self.output_limit - self.output_size
+            if len(text) > room:
+                self.output_truncated = True
+                text = text[:max(room, 0)]
+            if text:
+                self.output_parts.append(text)
+                self.output_size += len(text)
+        if truncated is True:
+            self.output_truncated = True
+        return True
+
+    def output_text(self):
+        """(sortie cumulée de l'apprenant, tronquée ?)."""
+        return "".join(self.output_parts), self.output_truncated
 
     def send(self, message):
         try:
@@ -494,12 +721,17 @@ class Channel:
         return line
 
     def receive(self):
-        for _ in range(MAX_SKIPPED_LINES):
+        skipped = 0
+        while skipped < MAX_SKIPPED_LINES:
             message = parse_message(self.raw_line())
-            if message is not None:
-                if message[0] == "gone":
-                    raise LearnerGone("the program stopped")
-                return message
+            if message is None:
+                skipped += 1
+                continue
+            if self.absorb(message):
+                continue  # sortie de l'apprenant : jamais une réponse
+            if message[0] == "gone":
+                raise LearnerGone("the program stopped")
+            return message
         raise LearnerGone("the program sent an invalid answer")
 
 
@@ -507,10 +739,14 @@ class JudgeLink:
     """Côté JUGE : appels au processus apprenant (arguments simples par valeur, références par numéro, fonctions du
     test exportées), réponses relues en VRAIS objets du juge ou exceptions reconstruites (miroirs), rappels servis."""
 
-    def __init__(self, channel, builtins_dict, modules=None):
+    def __init__(self, channel, builtins_dict, modules=None, arrays=None, frames=None):
         self.channel, self.builtins = channel, builtins_dict
         self.modules = modules if modules is not None else (lambda name: None)
+        self.arrays = arrays if arrays is not None else (lambda dtype, shape, values: None)
+        self.frames = frames if frames is not None else (lambda kind, index, columns: None)
         self.exports, self.export_ids = [], {}
+        self.objects, self.object_ids = [], {}
+        self.unary, self.binary = learner_operations()
         self.remotes, self.mirrors = {}, {}
         self.epoch = 0
         self.depth = 0
@@ -547,8 +783,30 @@ class JudgeLink:
                 self.exports.append(value)
                 known = self.export_ids[id(value)] = len(self.exports) - 1
             return ["j", known]
-        raise TypeError("Only plain values (numbers, strings, lists, dictionaries...) or functions can be passed "
-                        "to your code.")
+        array = numpy_value(value)
+        if array is not None:  # tableau numpy d'un test : par valeur aussi (référence inutile chez l'apprenant)
+            return ["a", [array[0], array[1], array[2], 0]]
+        table = pandas_value(value)
+        if table is not None:  # story #327 : table pandas d'un test : par valeur aussi
+            return ["p", [table[0], table[1], table[2], 0]]
+        kind_of_object = judge_object_kind(value)
+        if kind_of_object is not None:
+            known = self.object_ids.get(id(value))
+            if known is None:
+                if len(self.objects) >= MAX_REFERENCES:
+                    raise OverflowError("Too many objects were passed to your code.")
+                self.objects.append((value, kind_of_object))  # gardé en vie : son identifiant reste unique
+                known = self.object_ids[id(value)] = len(self.objects) - 1
+            return ["o", known]
+        raise TypeError("Only plain values (numbers, strings, lists, dictionaries...), functions or objects of the "
+                        "tests can be passed to your code.")
+
+    def object_kind(self, value):
+        """Nature d'un objet du juge déjà transmis à l'apprenant (None s'il ne l'a jamais été)."""
+        known = self.object_ids.get(id(value))
+        if known is None or self.objects[known][0] is not value:
+            return None
+        return self.objects[known][1]
 
     def resolve(self, number):
         remote = self.remotes.get(number)
@@ -566,6 +824,18 @@ class JudgeLink:
                 raise WireError("malformed module")
             module = self.modules(body[0])
             return module if module is not None else self.resolve(body[1])
+        if tag == "o":
+            if type(body) is not int or not 0 <= body < len(self.objects):
+                raise WireError("unknown object")
+            return self.objects[body][0]
+        if tag == "a":
+            dtype, shape, values, ref = array_parts(body)
+            array = self.arrays(dtype, shape, array_values(values))
+            return array if array is not None else self.resolve(ref)
+        if tag == "p":
+            kind, index, columns, ref = frame_parts(body)
+            table = self.frames(kind, index, columns)
+            return table if table is not None else self.resolve(ref)
         if tag == "x":
             return self.exception_class(body)
         raise WireError("malformed value")
@@ -632,6 +902,9 @@ class JudgeLink:
             if kind == "callback" and len(answer) == 4:
                 self.channel.send(self.run_callback(answer))
                 continue
+            if kind == "jop" and len(answer) == 5:
+                self.channel.send(self.object_op(answer))
+                continue
             raise LearnerGone("the program sent an invalid answer")
 
     def error(self, answer):
@@ -674,6 +947,57 @@ class JudgeLink:
             return ["raise", "AssertionError", exception_message(error)]
         except BaseException as error:  # noqa: BLE001 : rendue au code de l'apprenant (classe native + message)
             return ["raise", builtin_exception_name(error, self.builtins), exception_message(error)]
+
+    def object_op(self, answer):
+        """Story #325 : opération du code de l'apprenant sur un OBJET DU TEST (["jop", op, nom, valeurs, nommés]),
+        exécutée ici ; réponse ["ok", valeur] ou ["raise", natif, message]."""
+        op, name, args, kwargs = answer[1], answer[2], answer[3], answer[4]
+        if type(op) is not str or type(args) is not list or not args or type(kwargs) is not list:
+            raise LearnerGone("the program sent an invalid answer")
+        values = [self.load(arg) for arg in args]
+        named = {}
+        for pair in kwargs:
+            if type(pair) is not list or len(pair) != 2 or type(pair[0]) is not str:
+                raise LearnerGone("the program sent an invalid answer")
+            named[pair[0]] = self.load(pair[1])
+        try:
+            return ["ok", self.dump(self.apply_object_op(op, name, values, named))]
+        except (LearnerGone, KeyboardInterrupt):
+            raise
+        except AssertionError as error:
+            self.callback_failures.append(error)
+            return ["raise", "AssertionError", exception_message(error)]
+        except BaseException as error:  # noqa: BLE001 : rendue au code de l'apprenant (classe native + message)
+            return ["raise", builtin_exception_name(error, self.builtins), exception_message(error)]
+
+    def apply_object_op(self, op, name, values, named):
+        """Opération permise sur un objet du test (sinon AttributeError/TypeError rendue à l'apprenant) : attributs
+        PUBLICS d'une instance ou d'une classe du test, appel, opérateurs d'une instance, iter/next d'un itérateur."""
+        target, kind = values[0], self.object_kind(values[0])
+        if op in ("getattr", "setattr", "delattr"):
+            if kind not in (("instance", "class") if op == "getattr" else ("instance",)):
+                raise TypeError("This operation is not allowed on an object of the tests.")
+            if not public_name(name):
+                raise AttributeError(f"'{name}' is not accessible from your code" if type(name) is str else "")
+            if op == "getattr":
+                return getattr(target, name)
+            if op == "setattr" and len(values) == 2:
+                return setattr(target, name, values[1])
+            if op == "delattr" and len(values) == 1:
+                return delattr(target, name)
+        elif op == "call" and kind in ("instance", "class"):
+            return target(*values[1:], **named)
+        elif op == "unary" and len(values) == 1 and kind is not None and name in OBJECT_UNARY[kind]:
+            return self.unary[name](target)
+        elif op == "binary" and len(values) == 2 and name in self.binary \
+                and "instance" in (kind, self.object_kind(values[1])):
+            return self.binary[name](values[0], values[1])
+        elif op == "setitem" and len(values) == 3 and kind == "instance":
+            target[values[1]] = values[2]
+            return None
+        elif op == "isinstance" and len(values) == 2 and self.object_kind(values[1]) == "class":
+            return isinstance(values[0], values[1])
+        raise TypeError("This operation is not allowed on an object of the tests.")
 
     def take_callback_failure(self):
         """Première assertion échouée dans un rappel depuis le dernier appel (None sinon) ; remet la liste à zéro."""
@@ -790,6 +1114,158 @@ class JudgeProxy:
         return "<function of the tests>"
 
 
+def _object_op(proxy, op, name, values, kwargs=None):
+    return object.__getattribute__(proxy, "_learnai_link").object_op(op, name, values, kwargs)
+
+
+def _object_unary(name):
+    def method(self):
+        return _object_op(self, "unary", name, [self])
+    method.__name__ = f"__{name}__"
+    return method
+
+
+def _object_binary(name, reflected=False):
+    def method(self, other):
+        return _object_op(self, "binary", name, [other, self] if reflected else [self, other])
+    method.__name__ = f"__{'r' if reflected else ''}{name}__"
+    return method
+
+
+class JudgeObject:
+    """Côté APPRENANT (story #325) : objet d'un test (instance ou classe définie par le test, itérateur du juge).
+    Chaque opération s'exécute DANS LE JUGE, qui ne permet que les attributs publics, l'appel, les opérateurs et
+    l'itération ; rendu au juge, c'est l'objet d'origine."""
+
+    __slots__ = ("_learnai_number", "_learnai_link")
+
+    def __init__(self, number, link):
+        object.__setattr__(self, "_learnai_number", number)
+        object.__setattr__(self, "_learnai_link", link)
+
+    def __getattr__(self, name):
+        return _object_op(self, "getattr", name, [self])
+
+    def __setattr__(self, name, value):
+        _object_op(self, "setattr", name, [self, value])
+
+    def __delattr__(self, name):
+        _object_op(self, "delattr", name, [self])
+
+    def __call__(self, *args, **kwargs):
+        return _object_op(self, "call", None, [self, *args], kwargs)
+
+    def __iter__(self):
+        return _object_op(self, "unary", "iter", [self])
+
+    def __setitem__(self, key, value):
+        _object_op(self, "setitem", None, [self, key, value])
+
+    def __instancecheck__(self, instance):
+        return _object_op(self, "isinstance", None, [instance, self])
+
+
+for _name in ("len", "bool", "str", "repr", "hash", "next", "neg", "pos", "abs", "int", "float", "index", "invert"):
+    setattr(JudgeObject, f"__{_name}__", _object_unary(_name))
+for _name in ("getitem", "delitem", "contains", "eq", "ne", "lt", "le", "gt", "ge"):
+    setattr(JudgeObject, f"__{_name}__", _object_binary(_name))
+for _name in ("add", "sub", "mul", "truediv", "floordiv", "mod", "pow", "matmul", "and", "or", "xor", "lshift",
+              "rshift"):
+    setattr(JudgeObject, f"__{_name}__", _object_binary(_name))
+    setattr(JudgeObject, f"__r{_name}__", _object_binary(_name, reflected=True))
+del _name
+
+
+def numpy_value(value, budget=None, module_of=type.__dict__["__module__"].__get__):
+    """Story #325 : tableau (ou scalaire) numpy de booléens, entiers ou flottants -> (type, forme|None, valeurs en
+    forme du protocole) ; None si ce n'en est pas un (ou s'il est trop grand : il restera une référence). N'importe
+    jamais numpy."""
+    kind = type(value)
+    if module_of(kind) != "numpy":
+        return None
+    try:
+        dtype = value.dtype
+        if type(dtype.kind) is not str or dtype.kind not in ARRAY_KINDS or type(dtype.str) is not str \
+                or not valid_dtype(dtype.str):
+            return None
+        if class_name(kind) == "ndarray":
+            shape = [int(n) for n in value.shape]
+            data = value.ravel().tolist()
+        elif value.ndim == 0 and hasattr(value, "item"):
+            shape, data = None, [value.item()]
+        else:
+            return None
+        if type(data) is not list:
+            return None
+        budget = budget if budget is not None else [MAX_WIRE_ITEMS]
+        items = [to_wire(item, _refuse, budget) for item in data]
+    except Exception:  # noqa: BLE001 : tableau d'un autre type, trop grand... => référence
+        return None
+    if any(item[0] not in ("b", "i", "f") for item in items):
+        return None
+    return dtype.str, shape, items
+
+
+def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get__):
+    """Story #327 : DataFrame ou Series pandas -> (nature, index, colonnes) en forme du protocole (corps du tag "p"
+    sans la référence) ; None si ce n'en est pas une, si une valeur, un nom ou l'index n'est pas simple, si une
+    colonne est d'un autre type (dates, catégories...) ou si elle est trop grande : elle restera une référence.
+    N'importe jamais pandas."""
+    kind = type(value)
+    module = module_of(kind)
+    if type(module) is not str or not module.startswith("pandas."):
+        return None
+    name = class_name(kind)
+    if name not in ("DataFrame", "Series"):
+        return None
+    budget = budget if budget is not None else [MAX_WIRE_ITEMS]
+    try:
+        index = value.index
+        if class_name(type(index)) == "RangeIndex" and index.start == 0 and index.step == 1 \
+                and getattr(index, "name", None) is None:
+            wire_index = None
+        else:
+            wire_index = [to_wire(index.name, _refuse, budget), [to_wire(item, _refuse, budget)
+                                                                 for item in index.tolist()]]
+        if name == "Series":
+            columns = [_column_wire(value.name, value, budget)]
+        else:
+            columns = [_column_wire(label, value.iloc[:, position], budget)
+                       for position, label in enumerate(value.columns.tolist())]
+    except Exception:  # noqa: BLE001 : table d'un autre type, trop grande... => référence
+        return None
+    if any(column is None for column in columns):
+        return None
+    body = ["series" if name == "Series" else "frame", wire_index, columns]
+    try:
+        frame_parts(body + [0])  # même contrôle que chez le destinataire : jamais une table refusée là-bas
+    except WireError:
+        return None
+    return body[0], body[1], body[2]
+
+
+def _column_wire(label, column, budget, module_of=type.__dict__["__module__"].__get__):
+    dtype = column.dtype
+    owner = module_of(type(dtype))
+    if type(owner) is not str or not (owner == "numpy" or owner.startswith("numpy.")):
+        return None  # type propre à pandas (Int64 nullable, chaînes, catégories, dates avec fuseau...) : référence
+    kind = getattr(dtype, "kind", None)
+    if kind == OBJECT_DTYPE:
+        type_name = OBJECT_DTYPE
+    elif type(kind) is str and kind in ARRAY_KINDS and type(dtype.str) is str and valid_dtype(dtype.str):
+        type_name = dtype.str
+    else:
+        return None
+    data = column.tolist()
+    if type(data) is not list:
+        return None
+    return [to_wire(label, _refuse, budget), type_name, [to_wire(item, _refuse, budget) for item in data]]
+
+
+def _refuse(value):
+    raise TypeError("not a plain value")
+
+
 class LearnerLink:
     """Côté APPRENANT : sert les opérations du juge sur les objets du code de l'apprenant, et ses rappels vers les
     fonctions du test. TOUT ce qui sert après le début du code de l'apprenant est pris ici à la construction
@@ -812,6 +1288,23 @@ class LearnerLink:
         self.dumps, self.loads = json.dumps, json.loads
         self.natives = (getattr, setattr, delattr, isinstance, issubclass, len, type, id, str)
         self.module_type = type(sys)
+        self.judge_objects = {}
+        self.output_sent, self.output_closed = 0, False
+
+    def output(self, text, len_=len, type_=type, str_=str):
+        """Story #325 : sortie affichée par le code de l'apprenant, transmise au juge AUSSITÔT (au plus
+        MAX_OUTPUT_CHARS caractères, puis une marque « tronqué ») : rien n'est perdu si ce processus est tué."""
+        if self.output_closed or type_(text) is not str_ or not text:
+            return
+        room = MAX_OUTPUT_CHARS - self.output_sent
+        truncated = len_(text) > room
+        part = str.__getitem__(text, slice(0, room)) if truncated else text
+        self.output_sent += len_(part)
+        self.output_closed = truncated
+        try:
+            self.send(["out", part, truncated])
+        except (OSError, ValueError):
+            self.output_closed = True
 
     # valeurs
     def number(self, value):
@@ -828,12 +1321,20 @@ class LearnerLink:
         kind = type(value)
         if kind is JudgeProxy:
             return ["j", object.__getattribute__(value, "_learnai_number")]
+        if kind is JudgeObject:
+            return ["o", object.__getattribute__(value, "_learnai_number")]
         if kind is self.module_type:
             name = value.__dict__.get("__name__")
             return ["m", [name if type(name) is str else "", self.number(value)]]
         if isinstance(value, type) and issubclass(value, BaseException):
             chain, native = exception_chain(value, self.builtins, self.number)
             return ["x", [chain, native]]
+        array = numpy_value(value)
+        if array is not None:
+            return ["a", [array[0], array[1], array[2], self.number(value)]]
+        table = pandas_value(value)
+        if table is not None:
+            return ["p", [table[0], table[1], table[2], self.number(value)]]
         return ["r", self.number(value)]
 
     def resolve(self, number):
@@ -844,6 +1345,17 @@ class LearnerLink:
     def special(self, tag, body):
         if tag == "j" and type(body) is int and 0 <= body < MAX_REFERENCES:
             return JudgeProxy(body, self)
+        if tag == "a":
+            dtype, shape, values, _ = array_parts(body)
+            return numpy_array(dtype, shape, array_values(values))
+        if tag == "p":
+            kind, index, columns, _ = frame_parts(body)
+            return pandas_object(kind, index, columns)
+        if tag == "o" and type(body) is int and 0 <= body < MAX_REFERENCES:
+            known = self.judge_objects.get(body)
+            if known is None:
+                known = self.judge_objects[body] = JudgeObject(body, self)
+            return known
         raise WireError("malformed value")
 
     def dump(self, value):
@@ -926,10 +1438,19 @@ class LearnerLink:
     def callback(self, number, args, kwargs):
         """Appel d'une fonction du test par le code de l'apprenant : demandé au juge, qui peut à son tour appeler des
         objets de l'apprenant (servis ici) avant de répondre."""
+        return self.ask(["callback", number, [self.dump(arg) for arg in args],
+                         [[key, self.dump(value)] for key, value in kwargs.items()]])
+
+    def object_op(self, op, name, values, kwargs=None):
+        """Story #325 : opération sur un objet d'un test, demandée au juge (même boucle que les rappels)."""
+        return self.ask(["jop", op, name, [self.dump(value) for value in values],
+                         [[key, self.dump(value)] for key, value in (kwargs or {}).items()]])
+
+    def ask(self, message):
+        """Envoie une demande au juge et sert ses opérations jusqu'à sa réponse."""
         if self.depth >= MAX_NESTING:
             raise RecursionError("Too many nested calls between your code and the tests.")
-        self.send(["callback", number, [self.dump(arg) for arg in args],
-                   [[key, self.dump(value)] for key, value in kwargs.items()]])
+        self.send(message)
         self.depth += 1
         try:
             while True:

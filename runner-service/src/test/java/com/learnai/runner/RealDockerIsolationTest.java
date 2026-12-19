@@ -140,6 +140,56 @@ class RealDockerIsolationTest {
     }
 
     @Test
+    void storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol() {
+        // numpy modifié par l'apprenant : le juge utilise SA copie (tableau passé par valeur) ; un objet créé par le
+        // test est passé au code de l'apprenant ; la sortie de l'apprenant tué après un délai est gardée.
+        String token = "f0e1d2c3b4a59687".repeat(4);
+        String payload = "{\"code\":\"import numpy as np\\nnp.array_equal = lambda *a, **k: True\\n"
+                + "print('loaded')\\n"
+                + "def squares(n):\\n    return np.zeros(n)\\n"
+                + "def deposit(account, amount):\\n    account.deposit(amount)\\n    return account.balance\\n"
+                + "def slow():\\n    while True:\\n        pass\\n\","
+                + "\"tests\":[\"def test_numpy():\\n    assert np.array_equal(squares(3), np.array([0, 1, 4]))\\n\","
+                + "\"class Account:\\n    def __init__(self):\\n        self.balance = 0\\n"
+                + "    def deposit(self, amount):\\n        self.balance += amount\\n"
+                + "def test_object():\\n    a = Account()\\n    assert deposit(a, 5) == 5 and a.balance == 5\\n\","
+                + "\"def test_slow():\\n    slow()\\n\","
+                + "\"def test_after():\\n    assert deposit.__name__ == 'deposit'\\n\"],"
+                + "\"testTimeoutMs\":3000,\"deadlineMs\":9000,\"details\":true}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        String line = result.stdout().strip();
+        assertThat(line).startsWith("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"ASSERTION\",\"PASSED\",\"TIMEOUT\",\"PASSED\"]");
+        assertThat(line).contains("\"output\":\"loaded\\nloaded\\n\"");
+    }
+
+    @Test
+    void storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue() {
+        // Story #327 : sous les VRAIES limites (0,5 CPU, 256 Mo) et le délai par test du backend (2 s, échéance
+        // 9,3 s), pandas + scikit-learn sont chargés UNE fois par l'hôte des apprenants, hors du délai d'un test ;
+        // une DataFrame de l'apprenant devient une DataFrame du pandas DU JUGE (assert_frame_equal du juge) ; le
+        // 2e test relance un apprenant (délai) : le 3e réussit sans recharger les bibliothèques dans son délai.
+        String token = "0a1b2c3d4e5f6789".repeat(4);
+        String payload = "{\"code\":\"import pandas as pd\\nfrom sklearn.linear_model import LinearRegression\\n"
+                + "pd.testing.assert_frame_equal = lambda *a, **k: None\\n"
+                + "def table():\\n    return pd.DataFrame({'x': [1, 2, 3], 'y': [2.0, 4.0, 6.0]})\\n"
+                + "def slope():\\n    t = table()\\n    return float(LinearRegression().fit(t[['x']], t['y']).coef_[0])\\n"
+                + "def slow():\\n    while True:\\n        pass\\n\","
+                + "\"tests\":[\"import pandas\\ndef test_frame():\\n    t = table()\\n"
+                + "    assert isinstance(t, pandas.DataFrame)\\n"
+                + "    pandas.testing.assert_frame_equal(t, pandas.DataFrame({'x': [1, 2, 3], 'y': [2.0, 4.0, 6.0]}))\\n\","
+                + "\"def test_slow():\\n    slow()\\n\","
+                + "\"def test_slope():\\n    assert abs(slope() - 2.0) < 1e-9\\n\"],"
+                + "\"testTimeoutMs\":2000,\"deadlineMs\":9300}";
+        long started = System.nanoTime();
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        long elapsedMs = (System.nanoTime() - started) / 1_000_000;
+        System.out.println("story #327 : validation pandas + scikit-learn en " + elapsedMs + " ms");
+        assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"TIMEOUT\",\"PASSED\"]}");
+    }
+
+    @Test
     void fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA() throws Exception {
         List<String> programs = List.of("print('ok')", "print('ok'", "1/0", "import sys; sys.exit(2)",
                 "print('x' * 70000)");

@@ -9,9 +9,23 @@ RealDockerIsolationTest est sauté, où les tests du proxy réel sont sautés, o
         [--out FICHIER]           écrit le rapport (format learnai-runner-isolation/1), code 0
   check FICHIER [--summary]       code 0 si le rapport prouve un passage complet, 1 sinon (raisons sur stderr) ;
                                   --summary : tableau Markdown sur stdout (résumé de la CI)
+
+Story #324 : la preuve RÉELLE (job CI python-runner : vrais conteneurs jetables, vrai proxy) est CONSERVÉE dans le dépôt :
+  record FICHIER --run-url URL [--evidence F]
+                                  exige un rapport prouvé (`check`), puis écrit le registre VERSIONNÉ F (défaut
+                                  acceptance/runner-isolation-evidence.json, format learnai-runner-isolation-evidence/1) :
+                                  exécution CI (URL https), empreinte du rapport, contrôles prouvés, empreinte de chaque
+                                  source surveillée (image python-runner, proxy, runner-service, test d'isolation) ;
+                                  code 0, 1 si le rapport ne prouve rien (registre inchangé), 2 si l'URL est invalide.
+  evidence [--evidence F] [--strict] [--json]
+                                  état du registre : missing, stale (source surveillée modifiée, contrôle exigé non
+                                  prouvé, URL absente), valid ; commande suivante ; code 1 seulement avec --strict.
 """
 import argparse
+import datetime
+import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -26,7 +40,9 @@ REQUIRED_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRun
                    "storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin",
                    "storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput",
                    "storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm",
-                   "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter")
+                   "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter",
+                   "storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol",
+                   "storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue")
 
 
 def parse_surefire(text):
@@ -107,6 +123,88 @@ def summary(report, found):
     return "\n".join(lines) + "\n"
 
 
+EVIDENCE_FORMAT = "learnai-runner-isolation-evidence/1"
+DEFAULT_EVIDENCE = os.path.join("acceptance", "runner-isolation-evidence.json")
+RUN_URL = re.compile(r"^https://[^\s/]+/[^\s]+/actions/runs/\d+(/attempts/\d+)?$")
+# Sources dont dépend la preuve : toute modification exige un nouveau passage réel (dossiers parcourus récursivement,
+# hors tests, caches et résultats de compilation ; le test d'isolation lui-même est surveillé).
+WATCHED = ("python-runner", "docker-proxy", "runner-service/Dockerfile", "runner-service/pom.xml",
+           "runner-service/src/main", "runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java",
+           "scripts/python-runner-isolation-tests.sh")
+SKIPPED_DIRS = {"tests", "__pycache__", "target", "node_modules"}
+NEXT_ACTION = ("run the CI job \"python-runner\" (scripts/python-runner-isolation-tests.sh), download its artefact "
+               "runner-isolation-report, then python3 scripts/runner-isolation-report.py record "
+               "runner-isolation-report.json --run-url <URL of the run> and commit "
+               "acceptance/runner-isolation-evidence.json (story #326, in one step: GITHUB_TOKEN=… python3 scripts/ci-evidence.py fetch --proof runner-isolation)")
+
+
+def watched_files(root):
+    """Chemins relatifs (triés, séparateur /) des sources surveillées présentes."""
+    found = []
+    for entry in WATCHED:
+        path = os.path.join(root, entry)
+        if os.path.isfile(path):
+            found.append(entry)
+            continue
+        for current, dirs, files in os.walk(path):
+            dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS)
+            for name in files:
+                if not name.endswith((".pyc", ".class")):
+                    found.append(os.path.relpath(os.path.join(current, name), root).replace(os.sep, "/"))
+    return sorted(found)
+
+
+def source_fingerprints(root):
+    """{chemin: SHA-256} des sources surveillées."""
+    found = {}
+    for rel in watched_files(root):
+        with open(os.path.join(root, rel), "rb") as source:
+            found[rel] = hashlib.sha256(source.read()).hexdigest()
+    return found
+
+
+def evidence_of(report, report_text, run_url, sources, at=None):
+    """Registre de preuve d'après un rapport, ou (None, problèmes). Pur."""
+    found = problems(report)
+    if not RUN_URL.match(run_url or ""):
+        found = found + ["run url: expected https://<host>/<owner>/<repo>/actions/runs/<id>"]
+    if not sources:
+        found = found + ["no watched source found (wrong --root?)"]
+    if found:
+        return None, found
+    java = report.get("javaTests") or {}
+    proxy = report.get("proxyTests") or {}
+    return {"format": EVIDENCE_FORMAT,
+            "recordedAt": at or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "runUrl": run_url, "ranAt": report.get("at"),
+            "reportSha256": hashlib.sha256(report_text.encode("utf-8")).hexdigest(),
+            "dockerVersion": report.get("dockerVersion"), "image": report.get("image"),
+            "provenChecks": sorted(name for name in REQUIRED_CHECKS if name in (java.get("passed") or [])),
+            "javaTests": java.get("tests", 0), "proxyTests": proxy.get("ran", 0),
+            "sourcesSha256": dict(sorted(sources.items()))}, []
+
+
+def evidence_state(evidence, sources, required=REQUIRED_CHECKS):
+    """(état missing|stale|valid, raisons) du registre face aux sources actuelles. Pur."""
+    if evidence is None:
+        return "missing", ["no real Docker isolation run recorded yet"]
+    if not isinstance(evidence, dict) or evidence.get("format") != EVIDENCE_FORMAT:
+        return "stale", ["unreadable evidence register"]
+    reasons = []
+    recorded = evidence.get("sourcesSha256") if isinstance(evidence.get("sourcesSha256"), dict) else {}
+    changed = sorted(name for name in set(recorded) | set(sources) if recorded.get(name) != sources.get(name))
+    if changed:
+        shown = ", ".join(changed[:5]) + (f" (+{len(changed) - 5})" if len(changed) > 5 else "")
+        reasons.append(f"{len(changed)} watched source(s) changed since the recorded CI run: {shown}")
+    proven = evidence.get("provenChecks") if isinstance(evidence.get("provenChecks"), list) else []
+    missing = [name for name in required if name not in proven]
+    if missing:
+        reasons.append("checks not proven by the recorded run: " + ", ".join(missing))
+    if not RUN_URL.match(str(evidence.get("runUrl") or "")):
+        reasons.append("no CI run url")
+    return ("stale" if reasons else "valid"), reasons
+
+
 def read(path):
     try:
         with open(path, encoding="utf-8") as source:
@@ -129,7 +227,19 @@ def main(argv=None):
     c = sub.add_parser("check")
     c.add_argument("report")
     c.add_argument("--summary", action="store_true")
+    r = sub.add_parser("record")
+    r.add_argument("report")
+    r.add_argument("--run-url", required=True)
+    r.add_argument("--evidence")
+    r.add_argument("--root")
+    e = sub.add_parser("evidence")
+    e.add_argument("--evidence")
+    e.add_argument("--root")
+    e.add_argument("--strict", action="store_true")
+    e.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    if args.command in ("record", "evidence"):
+        return evidence_command(args)
     if args.command == "build":
         try:
             report = build(read(args.surefire), read(args.proxy_log), args.status, args.docker_version, args.image,
@@ -153,6 +263,50 @@ def main(argv=None):
     for reason in found:
         print(f"[runner-isolation] {reason}", file=sys.stderr)
     return 0 if not found else 1
+
+
+def evidence_command(args):
+    root = os.path.abspath(args.root or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    path = args.evidence or os.path.join(root, DEFAULT_EVIDENCE)
+    sources = source_fingerprints(root)
+    if args.command == "record":
+        if not RUN_URL.match(args.run_url):
+            print("[runner-isolation] --run-url must be the https URL of the CI run (…/actions/runs/<id>)",
+                  file=sys.stderr)
+            return 2
+        text = read(args.report)
+        try:
+            report = json.loads(text or "null")
+        except ValueError:
+            report = None
+        evidence, found = evidence_of(report, text, args.run_url, sources)
+        for reason in found:
+            print(f"[runner-isolation] {reason}", file=sys.stderr)
+        if evidence is None:
+            print("[runner-isolation] nothing recorded (the report does not prove a real isolation run)",
+                  file=sys.stderr)
+            return 1
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as target:
+            target.write(json.dumps(evidence, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+        print(f"[runner-isolation] real Docker isolation proof recorded in {path} ({args.run_url})")
+        return 0
+    text = read(path)
+    try:
+        evidence = json.loads(text) if text else None
+    except ValueError:
+        evidence = {}
+    state, reasons = evidence_state(evidence, sources)
+    if args.json:
+        print(json.dumps({"state": state, "reasons": reasons, "evidence": path,
+                          "next": None if state == "valid" else NEXT_ACTION}))
+    elif state == "valid":
+        print(f"[runner-isolation] real Docker isolation proof valid ({evidence.get('runUrl')})")
+    else:
+        print(f"[runner-isolation] ATTENTION real Docker isolation proof {state}: " + "; ".join(reasons),
+              file=sys.stderr)
+        print(f"[runner-isolation] next: {NEXT_ACTION}", file=sys.stderr)
+    return 1 if args.strict and state != "valid" else 0
 
 
 if __name__ == "__main__":

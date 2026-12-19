@@ -156,7 +156,38 @@ describe('human-reviews.py', () => {
     const r = spawnSync('python3', ['-I', SCRIPT, '--json'], { encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     assert.deepEqual(JSON.parse(r.stdout).actions.map((a) => a.id), ['translations', 'glossary', 'ci-screenshots'])
+    assert.deepEqual(JSON.parse(r.stdout).ciProofs.map((p) => p.id), ['compose-wait', 'runner-isolation'])
   })
+
+  // Story #324 : les preuves CI conservées dans le dépôt (compose up --wait, isolation réelle du moteur) sont rappelées
+  // avec leur commande suivante, sans compter dans --strict (réservé aux relectures humaines).
+  test('the CI proofs are listed with their next command, a recorded proof shows as valid', () => withRepo(({ dir, status }) => {
+    let r = status('--json')
+    let body = JSON.parse(r.stdout)
+    assert.deepEqual(body.ciProofs.map((p) => [p.id, p.state]), [['compose-wait', 'missing'], ['runner-isolation', 'missing']])
+    assert.match(body.ciProofs[0].next, /compose-wait-check\.py record/)
+    assert.match(body.ciProofs[1].next, /job "python-runner".*runner-isolation-report\.py record/)
+    const text = status()
+    assert.match(text.stdout, /runner-isolation +missing +preuve CI/)
+    const handoff = join(dir, 'h.md')
+    assert.equal(status('--prepare', '--handoff', handoff).status, 0)
+    assert.match(readFileSync(handoff, 'utf8'), /## Preuves CI conservées dans le dépôt[\s\S]*Isolation réelle du moteur d'exécution Python \(job CI « python-runner »\) : missing/)
+    // passage réel simulé : rapport prouvé => registre enregistré => preuve valide
+    mkdirSync(join(dir, 'python-runner'), { recursive: true })
+    writeFileSync(join(dir, 'python-runner', 'VERSION'), '1.4.0\n')
+    const REPORT = join(ROOT, 'scripts', 'runner-isolation-report.py')
+    const checks = spawnSync('python3', ['-I', '-c', 'import importlib.util,sys;s=importlib.util.spec_from_file_location("r",sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(",".join(m.REQUIRED_CHECKS))', REPORT], { encoding: 'utf8' }).stdout.trim().split(',')
+    writeFileSync(join(dir, 's.xml'), `<testsuite tests="${checks.length}" failures="0" errors="0" skipped="0">${checks.map((n) => `<testcase name="${n}"/>`).join('')}</testsuite>`)
+    writeFileSync(join(dir, 'p.log'), 'Ran 3 tests in 1s\n\nOK\n')
+    const py = (...a) => spawnSync('python3', ['-I', REPORT, ...a], { encoding: 'utf8' })
+    assert.equal(py('build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'), '--status', 'ok', '--out', join(dir, 'r.json')).status, 0)
+    const rec = py('record', join(dir, 'r.json'), '--run-url', 'https://github.com/acme/learn-ai/actions/runs/9', '--root', dir)
+    assert.equal(rec.status, 0, rec.stderr)
+    body = JSON.parse(status('--json').stdout)
+    assert.deepEqual(body.ciProofs[1], { id: 'runner-isolation', state: 'valid', reasons: [], next: null })
+    // --strict ne regarde que les relectures humaines
+    assert.equal(status('--strict').status, 1)
+  }))
 
   // Story #174 : préparer d'un coup le dossier de l'expert, sans jamais perdre une fiche déjà en partie cochée.
   test('--prepare writes every sheet it can and the handoff file, nothing is recorded', () => withRepo(({ dir, shots, status, json }) => {

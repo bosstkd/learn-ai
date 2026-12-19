@@ -3,7 +3,7 @@
 // Sans Docker : configuration interpolée, faux docker, faux service HTTP.
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, chmodSync, rmSync, mkdirSync } from 'node:fs'
 import { spawnSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -19,8 +19,8 @@ const FILES = ['docker-compose.yml', 'docker-compose.devpilot.yml']
 const networksOf = (service) => Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {})
 
 describe('Story #248 : moteur d\'exécution Python dans les deux compose', () => {
-  test('image versionnée 1.4.0 : même tag pour l\'image, le proxy et le service', () => {
-    assert.equal(VERSION, '1.4.0')
+  test('image versionnée 1.6.0 : même tag pour l\'image, le proxy et le service', () => {
+    assert.equal(VERSION, '1.6.0')
     for (const file of FILES) {
       const { services } = loadCompose(join(ROOT, file)).config
       assert.equal(services['python-runner-image'].image, IMAGE, file)
@@ -307,7 +307,7 @@ describe('tableau d\'audit de #61 (docs/08-audit-exercice-pratique.md)', () => {
     assert.ok(requirements.length >= 14, 'toutes les exigences de la story')
     for (const row of requirements) assert.match(row, /`[^`]+\.(java|js|mjs|py)`/, `exigence sans test : ${row}`)
     for (const keyword of ['50 exécutions', 'tmpfs 64 Mo', '10 s', 'MEMORY_LIMIT', 'OUTPUT_TRUNCATED', 'fork bomb',
-      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.4.0', 'print(\'ok\')',
+      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.6.0', 'print(\'ok\')',
       // story #251
       'jeton', 'faux succès', 'Réussite enregistrée une fois', 'service coupé']) {
       assert.ok(requirements.some((r) => r.includes(keyword)), keyword)
@@ -335,7 +335,8 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
     'aNetworkCallFails', 'aForkBombIsStopped', 'anInfiniteLoopIsKilledAfterTenSecondsWithTimeout',
     'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
     'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
-    'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter']
+    'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol',
+    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue']
   const surefire = (names, skipped = []) => `<?xml version="1.0"?><testsuite tests="${names.length + skipped.length}" failures="0" errors="0" skipped="${skipped.length}">`
     + names.map(n => `<testcase name="${n}"/>`).join('')
     + skipped.map(n => `<testcase name="${n}"><skipped/></testcase>`).join('') + '</testsuite>'
@@ -346,7 +347,7 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
       writeFileSync(join(dir, 'p.log'), proxy)
       const out = join(dir, 'r.json')
       const b = spawnSync('python3', ['-I', SCRIPT, 'build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'),
-        '--status', 'ok', '--image', 'learnai-python-runner:1.4.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
+        '--status', 'ok', '--image', 'learnai-python-runner:1.6.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
       assert.equal(b.status, 0, b.stderr)
       const c = spawnSync('python3', ['-I', SCRIPT, 'check', out, '--summary'], { encoding: 'utf8' })
       return { report: JSON.parse(readFileSync(out, 'utf8')), check: c }
@@ -389,6 +390,91 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
     assert.match(ci, /RUNNER_ISOLATION_REPORT: runner-isolation-report\.json/)
     assert.match(ci, /GITHUB_STEP_SUMMARY/)
     assert.match(ci, /name: runner-isolation-report/)
+  })
+})
+
+describe("story #324 : preuve réelle d'isolation conservée dans le dépôt (acceptance/runner-isolation-evidence.json)", () => {
+  const SCRIPT = join(ROOT, 'scripts/runner-isolation-report.py')
+  const REQUIRED = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunningContainerHasEveryLimit',
+    'aNetworkCallFails', 'aForkBombIsStopped', 'anInfiniteLoopIsKilledAfterTenSecondsWithTimeout',
+    'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
+    'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
+    'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol',
+    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue']
+  const RUN = 'https://github.com/acme/learn-ai/actions/runs/123'
+  function withRepo(fn) {
+    const dir = mkdtempSync(join(tmpdir(), 'runner-evidence-'))
+    try {
+      for (const d of ['python-runner/tests', 'python-runner/__pycache__', 'docker-proxy', 'runner-service/src/main/java',
+        'runner-service/src/test/java/com/learnai/runner', 'scripts']) mkdirSync(join(dir, d), { recursive: true })
+      writeFileSync(join(dir, 'python-runner/VERSION'), '1.4.0\n')
+      writeFileSync(join(dir, 'python-runner/validate.py'), 'print(1)\n')
+      writeFileSync(join(dir, 'python-runner/tests/test_x.py'), '# test\n')
+      writeFileSync(join(dir, 'docker-proxy/proxy.py'), '# proxy\n')
+      writeFileSync(join(dir, 'runner-service/src/main/java/A.java'), 'class A {}\n')
+      writeFileSync(join(dir, 'runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java'), 'class T {}\n')
+      writeFileSync(join(dir, 'scripts/python-runner-isolation-tests.sh'), '#!/bin/bash\n')
+      const sure = `<testsuite tests="${REQUIRED.length}" failures="0" errors="0" skipped="0">`
+        + REQUIRED.map(n => `<testcase name="${n}"/>`).join('') + '</testsuite>'
+      writeFileSync(join(dir, 's.xml'), sure)
+      writeFileSync(join(dir, 'p.log'), 'Ran 12 tests in 1.0s\n\nOK\n')
+      const py = (...args) => spawnSync('python3', ['-I', SCRIPT, ...args], { encoding: 'utf8' })
+      const build = (status = 'ok') => {
+        assert.equal(py('build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'), '--status', status,
+          '--out', join(dir, 'r.json')).status, 0)
+        return join(dir, 'r.json')
+      }
+      const evidence = (...args) => py('evidence', '--root', dir, '--evidence', join(dir, 'ev.json'), ...args)
+      const record = (report, url = RUN) => py('record', report, '--run-url', url, '--root', dir, '--evidence', join(dir, 'ev.json'))
+      fn({ dir, build, evidence, record })
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+
+  test('missing, puis valid après un passage prouvé, puis stale si une source surveillée change', () => withRepo(({ dir, build, evidence, record }) => {
+    const none = evidence('--json', '--strict')
+    assert.equal(none.status, 1)
+    assert.equal(JSON.parse(none.stdout).state, 'missing')
+    assert.match(JSON.parse(none.stdout).next, /job "python-runner".*record runner-isolation-report\.json --run-url/)
+    assert.equal(evidence().status, 0, 'hors diffusion publique : simple avertissement')
+    const ok = record(build())
+    assert.equal(ok.status, 0, ok.stderr)
+    const saved = JSON.parse(readFileSync(join(dir, 'ev.json'), 'utf8'))
+    assert.equal(saved.format, 'learnai-runner-isolation-evidence/1')
+    assert.equal(saved.runUrl, RUN)
+    assert.deepEqual(saved.provenChecks, [...REQUIRED].sort())
+    assert.deepEqual(Object.keys(saved.sourcesSha256), ['docker-proxy/proxy.py', 'python-runner/VERSION',
+      'python-runner/validate.py', 'runner-service/src/main/java/A.java',
+      'runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java', 'scripts/python-runner-isolation-tests.sh'])
+    const valid = evidence('--json', '--strict')
+    assert.equal(valid.status, 0, valid.stdout)
+    assert.equal(JSON.parse(valid.stdout).state, 'valid')
+    // les tests du moteur ne sont pas surveillés ; l'image l'est
+    writeFileSync(join(dir, 'python-runner/tests/test_x.py'), '# changed\n')
+    assert.equal(evidence('--strict').status, 0)
+    writeFileSync(join(dir, 'python-runner/validate.py'), 'print(2)\n')
+    const stale = evidence('--json', '--strict')
+    assert.equal(stale.status, 1)
+    const body = JSON.parse(stale.stdout)
+    assert.equal(body.state, 'stale')
+    assert.match(body.reasons.join(' '), /python-runner\/validate\.py/)
+  }))
+
+  test('rien enregistré si le rapport ne prouve rien ou si l\'URL n\'est pas celle d\'une exécution CI', () => withRepo(({ dir, build, record }) => {
+    const failed = record(build('failed'))
+    assert.equal(failed.status, 1)
+    assert.match(failed.stderr, /nothing recorded/)
+    assert.equal(existsSync(join(dir, 'ev.json')), false)
+    assert.equal(record(build(), 'http://example.com/x').status, 2)
+    assert.equal(existsSync(join(dir, 'ev.json')), false)
+  }))
+
+  test('la CI produit le registre (artefact) et devpilot-verify le vérifie (strict en diffusion publique)', () => {
+    const ci = read('.github/workflows/ci.yml')
+    assert.match(ci, /runner-isolation-report\.py record runner-isolation-report\.json --run-url "\$GITHUB_SERVER_URL\/\$GITHUB_REPOSITORY\/actions\/runs\/\$GITHUB_RUN_ID" --evidence runner-isolation-evidence\.json/)
+    assert.match(ci, /\n\s+runner-isolation-evidence\.json\n/)
+    const verify = read('devpilot-verify.sh')
+    assert.match(verify, /runner-isolation-report\.py" evidence --strict/)
+    assert.match(verify, /runner-isolation-report\.py" evidence\n/)
   })
 })
 

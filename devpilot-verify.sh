@@ -64,6 +64,8 @@ if [ "${LEARNAI_RELEASE:-0}" = "1" ]; then
   python3 -I "$ROOT/scripts/ci-screenshots.py" check --strict
   echo "== Diffusion publique : preuve réelle de docker compose up --wait enregistrée et à jour (job CI images) =="
   python3 -I "$ROOT/scripts/compose-wait-check.py" evidence --strict
+  echo "== Diffusion publique : preuve réelle de l'isolation du moteur d'exécution enregistrée et à jour (job CI python-runner) =="
+  python3 -I "$ROOT/scripts/runner-isolation-report.py" evidence --strict
 else
   python3 "$ROOT/scripts/course-review.py" check
   # Story #139 : chaque traduction française (et sa source anglaise) tracée par une relecture à jour.
@@ -74,6 +76,8 @@ else
   python3 -I "$ROOT/scripts/ci-screenshots.py" check
   # Story #302 : avertit tant que la preuve réelle de « up --wait » (job CI images) n'est pas enregistrée et à jour.
   python3 -I "$ROOT/scripts/compose-wait-check.py" evidence
+  # Story #324 : avertit tant que la preuve réelle d'isolation (vrais conteneurs, job CI python-runner) manque.
+  python3 -I "$ROOT/scripts/runner-isolation-report.py" evidence
 fi
 # Story #164 : tableau unique des relectures humaines restantes (traductions, glossaire, jeu CI) et commande suivante ;
 # --strict (code 1 s'il en reste) seulement pour une diffusion publique.
