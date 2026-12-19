@@ -25,6 +25,13 @@ ENTIÈREMENT coché : fiches de traduction prêtes, glossaire compris (`translat
 human`), puis jeu CI prêt (`ci-screenshots.py review`). Rien n'est coché par ce script ; nom avec mention d'IA refusé
 AVANT toute inscription ; rien de prêt => code 1. Le commit de `e2e/tests/__screenshots__/ci/` reste humain.
 
+Story #324 : le tableau rappelle aussi les PREUVES CI conservées dans le dépôt (registres `acceptance/`, produits par
+un passage réel de la CI, jamais par DevPilot qui n'a ni Docker ni socket) : `compose-wait` (job « images »,
+`compose-wait-check.py evidence`) et `runner-isolation` (job « python-runner » : vrais conteneurs jetables du
+runner-service, vrai proxy ; `runner-isolation-report.py evidence`) : état missing|stale|valid et commande suivante.
+Elles sont informatives ici (--strict ne porte que sur les relectures humaines ; devpilot-verify les exige séparément
+pour une diffusion publique).
+
 Code 0 ; avec --strict, 1 si une action n'est pas `done` ; 2 si un des scripts d'outillage échoue. Sans --prepare ni
 --record, ne modifie rien.
 """
@@ -144,6 +151,26 @@ TITLES = {'translations': 'Traductions françaises (cours, roadmap, positionneme
           'ci-screenshots': 'Jeu de captures de référence de la CI'}
 
 
+CI_PROOFS = (('compose-wait', 'compose-wait-check.py', ['evidence', '--json']),
+             ('runner-isolation', 'runner-isolation-report.py', ['evidence', '--json']))
+PROOF_TITLES = {'compose-wait': 'Preuve réelle de `docker compose up --wait` (job CI « images »)',
+                'runner-isolation': 'Isolation réelle du moteur d\'exécution Python (job CI « python-runner »)'}
+
+
+def proof(proof_id, result):
+    """Résultat `evidence --json` d'un outil -> preuve CI (pur)."""
+    state = result.get('state') if isinstance(result, dict) else None
+    if state not in ('missing', 'stale', 'valid'):
+        raise ToolFailed(f'{proof_id} : état de preuve inconnu {state!r}')
+    return {'id': proof_id, 'state': state, 'reasons': list(result.get('reasons') or []),
+            'next': None if state == 'valid' else result.get('next')}
+
+
+def _ci_proofs(scripts, root):
+    return [proof(pid, _tool_json([os.path.join(scripts, tool), *args, '--root', root]))
+            for pid, tool, args in CI_PROOFS]
+
+
 def recordable(actions):
     """Ce que --record peut inscrire (pur) : {'translations': bool, 'ci-screenshots': bool}.
 
@@ -188,7 +215,7 @@ def _record(args, root, sheets, ci_sheet, actions):
     return done
 
 
-def handoff(actions, sheets, ci_sheet):
+def handoff(actions, sheets, ci_sheet, proofs=()):
     """Dossier de relecture Markdown à remettre à l'expert (pur)."""
     pending = [a for a in actions if a['state'] != DONE]
     lines = ['# Relectures humaines avant la diffusion publique', '',
@@ -209,6 +236,14 @@ def handoff(actions, sheets, ci_sheet):
         lines += [f"- Prochaine étape : `{a['next']}`", '', 'Procédure :', '']
         lines += [f'{i}. ' + step.format(sheets=sheets, ci_sheet=ci_sheet)
                   for i, step in enumerate(PROCEDURES[a['id']], 1)]
+        lines.append('')
+    if proofs:
+        lines += ['## Preuves CI conservées dans le dépôt', '',
+                  'Produites seulement par un vrai passage de la CI (DevPilot n\'a pas Docker) : à enregistrer puis '
+                  'committer par une personne.', '']
+        for p in proofs:
+            lines.append(f"- {PROOF_TITLES[p['id']]} : {p['state']}"
+                         + (f" ; prochaine étape : {p['next']}" if p['next'] else ''))
         lines.append('')
     return '\n'.join(lines)
 
@@ -299,6 +334,7 @@ def main(argv=None):
     try:
         units = _tool_json(translation)['units']
         ci_progress = _tool_json(ci)
+        proofs = _ci_proofs(args.scripts, root)
     except ToolFailed as e:
         print(f'human-reviews: échec de l\'outillage : {e}', file=sys.stderr)
         return 2
@@ -324,20 +360,25 @@ def main(argv=None):
         out = args.handoff or os.path.join(root, 'review-sheets', 'human-reviews.md')
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, 'w', encoding='utf-8') as f:
-            f.write(handoff(actions, _relative(sheets, root), _relative(ci_sheet, root)))
+            f.write(handoff(actions, _relative(sheets, root), _relative(ci_sheet, root), proofs))
         if not args.json:
             print(f'human-reviews: dossier de relecture écrit dans {_relative(out, root)}')
     pending = [a for a in actions if a['state'] != DONE]
     if args.json:
-        print(json.dumps({'actions': actions, 'pending': len(pending)}, ensure_ascii=False, indent=2))
+        print(json.dumps({'actions': actions, 'pending': len(pending), 'ciProofs': proofs}, ensure_ascii=False,
+                         indent=2))
     else:
         for a in actions:
             count = f"{a['ticked']}/{a['total']} case(s)" if a.get('total') is not None else ''
             if a['id'] == 'translations' and a['state'] != DONE:
                 count += f", {a['pendingUnits']} unité(s) à relire dont {a['readyUnits']} prête(s)"
-            print(f"{a['id']:15} {a['state']:12} {count}")
+            print(f"{a['id']:16} {a['state']:12} {count}")
             if a['next']:
-                print(f"                -> {a['next']}")
+                print(f"                 -> {a['next']}")
+        for p in proofs:
+            print(f"{p['id']:16} {p['state']:12} preuve CI (registre acceptance/)")
+            if p['next']:
+                print(f"                 -> {p['next']}")
         print(f'human-reviews: {len(pending)} relecture(s) humaine(s) restante(s) sur {len(actions)} '
               + ('(diffusion publique refusée d\'ici là)' if pending else '(toutes inscrites)'))
     return 1 if args.strict and pending else 0
