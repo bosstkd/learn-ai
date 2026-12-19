@@ -28,7 +28,7 @@ public record RunnerProperties(String dockerUrl, String dockerApiVersion, String
     public RunnerProperties {
         dockerUrl = blankTo(dockerUrl, "http://docker-proxy:2375").replaceAll("/+$", "");
         dockerApiVersion = blankTo(dockerApiVersion, "v1.41");
-        image = blankTo(image, "learnai-python-runner:1.5.0");
+        image = blankTo(image, "learnai-python-runner:1.6.0");
         timeout = timeout == null ? MAX_TIMEOUT : timeout;
         memoryBytes = memoryBytes <= 0 ? MAX_MEMORY_BYTES : memoryBytes;
         nanoCpus = nanoCpus <= 0 ? MAX_NANO_CPUS : nanoCpus;

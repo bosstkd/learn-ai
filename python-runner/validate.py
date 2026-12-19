@@ -69,6 +69,7 @@ JUDGE_MODULES = frozenset((
 # chargées AVANT le crochet d'audit (leur import en a besoin : sys._getframe...) par le processus qui les nomme ; le
 # JUGE charge SA propre copie (jamais celle, modifiable, de l'apprenant) ; un tableau numpy passe par valeur.
 THIRD_PARTY_MODULES = ("numpy", "pandas", "scipy", "sklearn")
+PRELOAD_TIMEOUT_MESSAGE = "Time limit exceeded while loading the libraries."
 MAX_REPORT_BYTES = 256 * 1024
 PR_SET_DUMPABLE = 4
 MAX_MESSAGE = 300
@@ -463,6 +464,29 @@ def learner_process(code, details, generation, rpc_in, rpc_out):
     link.run()
 
 
+def announce_and_preload(code, rpc_out, load=None):
+    """Story #327 : l'HÔTE annonce au juge les bibliothèques tierces nommées par le code (["modules", noms] : le juge
+    charge SA copie en même temps), les charge UNE fois (chaque apprenant, créé par fork, les reçoit déjà chargées :
+    leur coût n'est plus payé dans le délai d'un test, ni de nouveau à chaque relance), puis signale ["ready", noms
+    chargés, durée en ms]. Ne charge JAMAIS le code de l'apprenant. Renvoie les noms chargés."""
+    import time
+    load = load if load is not None else preload
+    names = named_modules(code)
+    send = protocol.write_all
+    try:
+        send(rpc_out, ("\n" + json.dumps(["modules", names]) + "\n").encode())
+    except OSError:
+        pass
+    started = time.monotonic()
+    loaded = load(names)
+    elapsed = int((time.monotonic() - started) * 1000)
+    try:
+        send(rpc_out, ("\n" + json.dumps(["ready", loaded, elapsed]) + "\n").encode())
+    except OSError:
+        pass
+    return loaded
+
+
 def learner_host(code_fd, control_fd, rpc_in, rpc_out, stdout_fd, stderr_fd):
     """HÔTE DES APPRENANTS : reçoit le code seul ; à chaque ligne "spawn <n>" du juge, tue l'apprenant courant, vide
     le tube des requêtes et crée l'apprenant n° n (fork) ; signale au juge un apprenant mort de lui-même. Ne charge
@@ -486,6 +510,7 @@ def learner_host(code_fd, control_fd, rpc_in, rpc_out, stdout_fd, stderr_fd):
     except Exception:  # noqa: BLE001
         prctl = None
     forget_ctypes()
+    announce_and_preload(code, rpc_out)
     reader = protocol.LineReader(control_fd, limit=1024)
     child, generation = None, None
     host = os.getpid()
@@ -591,6 +616,47 @@ def judge_module(name, state=None):
     if name in JUDGE_MODULES or name in THIRD_PARTY_MODULES:
         return sys.modules.get(name)
     return None
+
+
+def judge_frame(kind, index, columns, state=None):
+    """Story #327 : table pandas DU JUGE d'après une table transmise par valeur (None sans pandas => référence)."""
+    if judge_module("pandas", state) is None or judge_module("numpy", state) is None:
+        return None
+    return protocol.pandas_object(kind, index, columns)
+
+
+def host_modules(message):
+    """Story #327 (pur) : noms d'un message ["modules", noms] de l'hôte, limités aux bibliothèques tierces connues
+    (None si ce n'en est pas un)."""
+    if type(message) is not list or len(message) != 2 or message[0] != "modules" or type(message[1]) is not list:
+        return None
+    return [name for name in THIRD_PARTY_MODULES if name in message[1]]
+
+
+def wait_for_host(channel, budget, load=None):
+    """Story #327 : JUGE, avant le crochet et hors du délai d'un test : attend l'annonce de l'hôte, charge SA copie
+    des bibliothèques nommées par le code (l'hôte charge les siennes en même temps), puis attend que l'hôte ait fini.
+    Au plus `budget` secondes (échéance globale) : True si prêt, False si le délai est dépassé ; `LearnerGone` si
+    l'hôte a disparu."""
+    load = load if load is not None else preload
+    set_handler, sigalrm = signal.signal, signal.SIGALRM
+    previous = set_handler(sigalrm, signal.default_int_handler)
+    signal.setitimer(signal.ITIMER_REAL, max(budget, 0.001))
+    try:
+        while True:
+            message = protocol.parse_message(channel.raw_line())
+            if message is None or channel.absorb(message):
+                continue
+            names = host_modules(message)
+            if names is not None:
+                load(names)
+            elif message[0] == "ready":
+                return True
+    except KeyboardInterrupt:
+        return False
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        set_handler(sigalrm, previous)
 
 
 def judge_array(dtype, shape, values, state=None):
@@ -763,10 +829,24 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
     tests, per_test, deadline, details = parsed
     snapshot = dict(builtins.__dict__)
     state = {"armed": False}
+    begun = time.monotonic()
     preload(named_modules("\n".join(tests)))  # bibliothèques tierces des tests : avant le crochet
     channel = protocol.Channel(channel_in, channel_out, MAX_OUTPUT)
+    try:
+        ready = wait_for_host(channel, deadline - (time.monotonic() - begun))
+    except protocol.LearnerGone:
+        return 1
+    deadline -= time.monotonic() - begun  # story #327 : le chargement compte dans l'échéance, jamais dans un test
+    if not ready or deadline <= 0:
+        extra = None
+        if details:
+            extra = {"loadMessage": PRELOAD_TIMEOUT_MESSAGE, "messages": [None] * len(tests), "output": "",
+                     "outputTruncated": False}
+        protocol.write_all(report_fd, result_line(nonce, TIMEOUT, [TIMEOUT] * len(tests), extra).encode("ascii"))
+        return 0
     link = protocol.JudgeLink(channel, snapshot, lambda name: judge_module(name, state),
-                              lambda dtype, shape, values: judge_array(dtype, shape, values, state)).install()
+                              lambda dtype, shape, values: judge_array(dtype, shape, values, state),
+                              lambda kind, index, columns: judge_frame(kind, index, columns, state)).install()
     generation = [0]
 
     def start_learner():

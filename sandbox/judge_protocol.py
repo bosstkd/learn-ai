@@ -31,6 +31,12 @@ tests et ne charge jamais le code de l'apprenant. Entre les deux, des lignes JSO
   PAR VALEUR (tag "a" : type, forme, valeurs) et devient un vrai tableau du numpy DU JUGE (`arrays`) : les outils de
   comparaison des tests (numpy.array_equal...) ne sont jamais ceux, modifiables, de l'apprenant ; sans numpy chez le
   juge, il reste une référence ;
+- story #327, TABLES pandas : une DataFrame ou une Series dont les valeurs, l'index et les noms sont simples
+  (colonnes de booléens/entiers/flottants, ou colonnes « object » de valeurs simples) passe PAR VALEUR (tag "p" :
+  nature, index, colonnes) et devient une vraie table du pandas DU JUGE (`frames`) : pandas.testing,
+  DataFrame.equals... comparent alors des données, sans aller-retour vers l'apprenant ; sans pandas chez le juge, ou
+  table d'un autre type (dates, catégories...), elle reste une référence ; dans l'autre sens, une table d'un test
+  devient chez l'apprenant une table de SON pandas (dictionnaire de listes / liste sans pandas) ;
 - story #325, SORTIE AU FIL DE L'EAU : la sortie affichée par l'apprenant est transmise au juge dès qu'elle est écrite
   (message ["out", texte, tronqué], `LearnerLink.output`, cumulée par `Channel.output_text`) : un apprenant relancé
   après un délai ne fait plus perdre la sortie des précédents.
@@ -124,7 +130,9 @@ def _digits(text):
     return 0 < len(body) <= MAX_INT_DIGITS and body.isascii() and body.isdigit()
 
 
-SPECIAL_TAGS = ("j", "x", "m", "o", "a")
+SPECIAL_TAGS = ("j", "x", "m", "o", "a", "p")
+FRAME_KINDS = ("frame", "series")
+OBJECT_DTYPE = "O"
 
 
 def valid_dtype(text):
@@ -192,6 +200,87 @@ def numpy_array(dtype, shape, values, modules=None):
         return nested(values, shape)
     data = numpy.array(values, dtype=numpy.dtype(dtype))
     return data.reshape(shape) if shape is not None else data[0]
+
+
+def _plain(wire, allowed):
+    """Valeur transmise SIMPLE d'un type permis (`allowed`) ; sinon WireError. Pur."""
+    value = from_wire(wire, _no_reference)
+    if type(value) not in allowed:
+        raise WireError("malformed table")
+    return value
+
+
+_LABEL_TYPES = (type(None), bool, int, float, str, tuple)
+_CELL_TYPES = {OBJECT_DTYPE: (type(None), bool, int, float, str)}
+
+
+def _label(wire):
+    """Nom de colonne / valeur d'index : valeur simple HACHABLE (n-uplets de valeurs simples compris). Pur."""
+    value = _plain(wire, _LABEL_TYPES)
+    try:
+        hash(value)
+    except TypeError:
+        raise WireError("malformed table") from None
+    return value
+
+
+def frame_parts(body):
+    """Story #327 (pur) : corps d'un tag "p" [nature, index, colonnes, référence] contrôlé -> (nature, index,
+    colonnes, référence) en VRAIES valeurs : nature "frame"|"series" ; index None (index par défaut 0..n-1) ou
+    (nom, [valeurs]) ; colonnes [(nom, type, [valeurs])] (une seule pour une Series), type = type numpy simple
+    ("<i8"...) ou "O" (valeurs simples). Longueurs égales, au plus MAX_WIRE_ITEMS valeurs. Sinon WireError."""
+    if type(body) is not list or len(body) != 4:
+        raise WireError("malformed table")
+    kind, index, columns, ref = body
+    if kind not in FRAME_KINDS or type(columns) is not list or type(ref) is not int \
+            or not 0 <= ref < MAX_REFERENCES or (kind == "series" and len(columns) != 1):
+        raise WireError("malformed table")
+    total = 0
+    if index is not None:
+        if type(index) is not list or len(index) != 2 or type(index[1]) is not list:
+            raise WireError("malformed table")
+        total += len(index[1])
+        if total > MAX_WIRE_ITEMS:
+            raise WireError("malformed table")
+        index = (_label(index[0]), [_label(item) for item in index[1]])
+    plain_columns, length = [], None
+    for column in columns:
+        if type(column) is not list or len(column) != 3 or type(column[2]) is not list:
+            raise WireError("malformed table")
+        name, dtype, values = column
+        if dtype != OBJECT_DTYPE and not valid_dtype(dtype):
+            raise WireError("malformed table")
+        total += len(values) + 1
+        if total > MAX_WIRE_ITEMS or (length is not None and len(values) != length):
+            raise WireError("malformed table")
+        length = len(values)
+        allowed = _CELL_TYPES.get(dtype, (bool, int, float))
+        plain_columns.append((_label(name), dtype, [_plain(item, allowed) for item in values]))
+    if index is not None and length is not None and len(index[1]) != length:
+        raise WireError("malformed table")
+    return kind, index, plain_columns, ref
+
+
+def pandas_object(kind, index, columns, modules=None):
+    """Story #327 : table du pandas DÉJÀ CHARGÉ par ce processus (jamais importé ici) d'après `frame_parts` ; sans
+    pandas : liste (Series) ou dictionnaire {colonne: liste} (DataFrame)."""
+    modules = modules if modules is not None else sys.modules
+    pandas, numpy = modules.get("pandas"), modules.get("numpy")
+    if pandas is None or numpy is None:
+        if kind == "series":
+            return list(columns[0][2])
+        return {name: list(values) for name, _, values in columns}
+    labels = None if index is None else pandas.Index(index[1], name=index[0])
+
+    def series(name, dtype, values):
+        kind_of = object if dtype == OBJECT_DTYPE else numpy.dtype(dtype)
+        return pandas.Series(values, dtype=kind_of, name=name, index=labels)
+    if kind == "series":
+        return series(*columns[0])
+    frame = pandas.DataFrame({position: series(None, dtype, values)
+                              for position, (_, dtype, values) in enumerate(columns)}, index=labels)
+    frame.columns = pandas.Index([name for name, _, _ in columns])
+    return frame
 
 
 def from_wire(value, resolve, depth=0, special=None):
@@ -650,10 +739,11 @@ class JudgeLink:
     """Côté JUGE : appels au processus apprenant (arguments simples par valeur, références par numéro, fonctions du
     test exportées), réponses relues en VRAIS objets du juge ou exceptions reconstruites (miroirs), rappels servis."""
 
-    def __init__(self, channel, builtins_dict, modules=None, arrays=None):
+    def __init__(self, channel, builtins_dict, modules=None, arrays=None, frames=None):
         self.channel, self.builtins = channel, builtins_dict
         self.modules = modules if modules is not None else (lambda name: None)
         self.arrays = arrays if arrays is not None else (lambda dtype, shape, values: None)
+        self.frames = frames if frames is not None else (lambda kind, index, columns: None)
         self.exports, self.export_ids = [], {}
         self.objects, self.object_ids = [], {}
         self.unary, self.binary = learner_operations()
@@ -696,6 +786,9 @@ class JudgeLink:
         array = numpy_value(value)
         if array is not None:  # tableau numpy d'un test : par valeur aussi (référence inutile chez l'apprenant)
             return ["a", [array[0], array[1], array[2], 0]]
+        table = pandas_value(value)
+        if table is not None:  # story #327 : table pandas d'un test : par valeur aussi
+            return ["p", [table[0], table[1], table[2], 0]]
         kind_of_object = judge_object_kind(value)
         if kind_of_object is not None:
             known = self.object_ids.get(id(value))
@@ -739,6 +832,10 @@ class JudgeLink:
             dtype, shape, values, ref = array_parts(body)
             array = self.arrays(dtype, shape, array_values(values))
             return array if array is not None else self.resolve(ref)
+        if tag == "p":
+            kind, index, columns, ref = frame_parts(body)
+            table = self.frames(kind, index, columns)
+            return table if table is not None else self.resolve(ref)
         if tag == "x":
             return self.exception_class(body)
         raise WireError("malformed value")
@@ -1109,6 +1206,62 @@ def numpy_value(value, budget=None, module_of=type.__dict__["__module__"].__get_
     return dtype.str, shape, items
 
 
+def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get__):
+    """Story #327 : DataFrame ou Series pandas -> (nature, index, colonnes) en forme du protocole (corps du tag "p"
+    sans la référence) ; None si ce n'en est pas une, si une valeur, un nom ou l'index n'est pas simple, si une
+    colonne est d'un autre type (dates, catégories...) ou si elle est trop grande : elle restera une référence.
+    N'importe jamais pandas."""
+    kind = type(value)
+    module = module_of(kind)
+    if type(module) is not str or not module.startswith("pandas."):
+        return None
+    name = class_name(kind)
+    if name not in ("DataFrame", "Series"):
+        return None
+    budget = budget if budget is not None else [MAX_WIRE_ITEMS]
+    try:
+        index = value.index
+        if class_name(type(index)) == "RangeIndex" and index.start == 0 and index.step == 1 \
+                and getattr(index, "name", None) is None:
+            wire_index = None
+        else:
+            wire_index = [to_wire(index.name, _refuse, budget), [to_wire(item, _refuse, budget)
+                                                                 for item in index.tolist()]]
+        if name == "Series":
+            columns = [_column_wire(value.name, value, budget)]
+        else:
+            columns = [_column_wire(label, value.iloc[:, position], budget)
+                       for position, label in enumerate(value.columns.tolist())]
+    except Exception:  # noqa: BLE001 : table d'un autre type, trop grande... => référence
+        return None
+    if any(column is None for column in columns):
+        return None
+    body = ["series" if name == "Series" else "frame", wire_index, columns]
+    try:
+        frame_parts(body + [0])  # même contrôle que chez le destinataire : jamais une table refusée là-bas
+    except WireError:
+        return None
+    return body[0], body[1], body[2]
+
+
+def _column_wire(label, column, budget, module_of=type.__dict__["__module__"].__get__):
+    dtype = column.dtype
+    owner = module_of(type(dtype))
+    if type(owner) is not str or not (owner == "numpy" or owner.startswith("numpy.")):
+        return None  # type propre à pandas (Int64 nullable, chaînes, catégories, dates avec fuseau...) : référence
+    kind = getattr(dtype, "kind", None)
+    if kind == OBJECT_DTYPE:
+        type_name = OBJECT_DTYPE
+    elif type(kind) is str and kind in ARRAY_KINDS and type(dtype.str) is str and valid_dtype(dtype.str):
+        type_name = dtype.str
+    else:
+        return None
+    data = column.tolist()
+    if type(data) is not list:
+        return None
+    return [to_wire(label, _refuse, budget), type_name, [to_wire(item, _refuse, budget) for item in data]]
+
+
 def _refuse(value):
     raise TypeError("not a plain value")
 
@@ -1179,6 +1332,9 @@ class LearnerLink:
         array = numpy_value(value)
         if array is not None:
             return ["a", [array[0], array[1], array[2], self.number(value)]]
+        table = pandas_value(value)
+        if table is not None:
+            return ["p", [table[0], table[1], table[2], self.number(value)]]
         return ["r", self.number(value)]
 
     def resolve(self, number):
@@ -1192,6 +1348,9 @@ class LearnerLink:
         if tag == "a":
             dtype, shape, values, _ = array_parts(body)
             return numpy_array(dtype, shape, array_values(values))
+        if tag == "p":
+            kind, index, columns, _ = frame_parts(body)
+            return pandas_object(kind, index, columns)
         if tag == "o" and type(body) is int and 0 <= body < MAX_REFERENCES:
             known = self.judge_objects.get(body)
             if known is None:

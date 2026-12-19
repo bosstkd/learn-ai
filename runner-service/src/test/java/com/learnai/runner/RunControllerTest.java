@@ -121,7 +121,7 @@ class RunControllerTest {
         mvc.perform(get("/api/health")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.docker").value("UP"))
-                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.5.0"))
+                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.6.0"))
                 .andExpect(jsonPath("$.maxConcurrent").value(4));
         engine.available = false;
         mvc.perform(get("/api/health")).andExpect(status().isOk()).andExpect(jsonPath("$.docker").value("UNAVAILABLE"));
