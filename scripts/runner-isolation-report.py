@@ -43,6 +43,9 @@ REQUIRED_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRun
                    "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter",
                    "storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol",
                    "storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue")
+# Story #338 : contrôles qui prouvent les CONTENEURS JETABLES du runner-service (un conteneur neuf, limité, supprimé
+# par exécution) : DevPilot n'a pas de socket Docker, ils ne sont vus que par ce passage réel (ou en recette).
+CONTAINER_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRunningContainerHasEveryLimit")
 
 
 def parse_surefire(text):
@@ -298,8 +301,12 @@ def evidence_command(args):
         evidence = {}
     state, reasons = evidence_state(evidence, sources)
     if args.json:
+        proven = evidence.get("provenChecks") if isinstance(evidence, dict) else None
         print(json.dumps({"state": state, "reasons": reasons, "evidence": path,
-                          "next": None if state == "valid" else NEXT_ACTION}))
+                          "next": None if state == "valid" else NEXT_ACTION,
+                          "provenChecks": sorted(p for p in proven if isinstance(p, str))
+                          if isinstance(proven, list) else [],
+                          "containerChecks": list(CONTAINER_CHECKS)}))
     elif state == "valid":
         print(f"[runner-isolation] real Docker isolation proof valid ({evidence.get('runUrl')})")
     else:
