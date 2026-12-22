@@ -213,7 +213,7 @@ app:
     # Story #250 : service d'exécution Python isolé (runner-service, story #248) appelé par le bouton « Run » d'un
     # exercice (POST /api/exercises/{id}/run). Vide = indisponible (503 CODE_RUNNER_UNAVAILABLE, page utilisable).
     url: ${PYTHON_RUNNER_URL:}
-    # Délai CLIENT d'un appel (10 s d'exécution + 5 s d'attente d'une place au plus côté service).
+    # Délai CLIENT d'un appel (10 s d'exécution + 5 s de chargement des bibliothèques d'une validation + 5 s d'attente d'une place au plus côté service).
     client-timeout: ${PYTHON_RUNNER_CLIENT_TIMEOUT:PT20S}
     # Délai d'exécution annoncé à l'apprenant (= RUNNER_TIMEOUT du service).
     timeout-seconds: ${PYTHON_RUNNER_TIMEOUT_SECONDS:10}
