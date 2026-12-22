@@ -46,7 +46,8 @@ REQUIRED_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRun
                    "storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm",
                    "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter",
                    "storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol",
-                   "storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue")
+                   "storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue",
+                   "storyThreeHundredFiftyOneZonedDatesAndNullableColumnsCrossByValue")
 # Story #338 : contrôles qui prouvent les CONTENEURS JETABLES du runner-service (un conteneur neuf, limité, supprimé
 # par exécution) : DevPilot n'a pas de socket Docker, ils ne sont vus que par ce passage réel (ou en recette).
 CONTAINER_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRunningContainerHasEveryLimit")

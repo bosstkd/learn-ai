@@ -185,15 +185,17 @@ class RealDockerIsolationTest {
         RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         long elapsedMs = (System.nanoTime() - started) / 1_000_000;
         System.out.println("story #327 : validation pandas + scikit-learn en " + elapsedMs + " ms");
-        assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
-                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"TIMEOUT\",\"PASSED\"]}");
+        // story #351 : la ligne signée porte la durée de chargement mesurée par le harnais
+        assertThat(result.stdout().strip()).matches(java.util.regex.Pattern.quote("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"TIMEOUT\",\"PASSED\"]")
+                + ",\"libraryLoadMs\":\\d+}");
         // Story #339 : MESURE du chargement réel sous 0,5 CPU = validation qui charge pandas + scikit-learn moins la
         // même validation sans bibliothèque ; ligne @@learnai-measure@@ relevée par runner-isolation-report.py
         // (rapport puis registre versionné acceptance/runner-isolation-evidence.json).
         long baseline = timedValidation(token, "def f():\\n    return 1\\n");
         long loaded = timedValidation(token, "import pandas\\nimport sklearn.linear_model\\ndef f():\\n    return 1\\n");
         System.out.println("@@learnai-measure@@ libraryLoadMs=" + Math.max(0, loaded - baseline)
-                + " pandasSklearnValidationMs=" + elapsedMs);
+                + " pandasSklearnValidationMs=" + elapsedMs + " harnessLibraryLoadMs=" + reportedLoadMs(result));
     }
 
     private long timedValidation(String token, String code) {
@@ -202,9 +204,35 @@ class RealDockerIsolationTest {
         long started = System.nanoTime();
         RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         long elapsed = (System.nanoTime() - started) / 1_000_000;
-        assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
-                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\"]}");
+        assertThat(result.stdout().strip()).startsWith("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\"]");
         return elapsed;
+    }
+
+    /** Story #351 : durée de chargement des bibliothèques mesurée PAR LE HARNAIS (champ libraryLoadMs), -1 sinon. */
+    private static long reportedLoadMs(RunResult result) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"libraryLoadMs\":(\\d+)").matcher(result.stdout());
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
+    }
+
+    @Test
+    void storyThreeHundredFiftyOneZonedDatesAndNullableColumnsCrossByValue() {
+        // Story #351 : avec le VRAI pandas, une DataFrame de dates AVEC fuseau nommé et de colonnes nullables (Int64,
+        // boolean) de l'apprenant devient une DataFrame du pandas DU JUGE (assert_frame_equal du juge, fuseau et
+        // valeurs absentes compris) ; la durée de chargement mesurée est dans la ligne signée.
+        String token = "1f2e3d4c5b6a7980".repeat(4);
+        String frame = "pd.DataFrame({'at': pd.Series(pd.to_datetime(['2026-03-29 00:30', None]).tz_localize('UTC')"
+                + ".tz_convert('Europe/Paris')), 'n': pd.Series([3, None], dtype='Int64'),"
+                + " 'ok': pd.Series([None, True], dtype='boolean')})";
+        String payload = "{\"code\":\"import pandas as pd\\ndef table():\\n    return " + frame + "\\n\","
+                + "\"tests\":[\"import pandas as pd\\ndef test_frame():\\n    t = table()\\n"
+                + "    assert isinstance(t, pd.DataFrame) and str(t['at'].dt.tz) == 'Europe/Paris'\\n"
+                + "    pd.testing.assert_frame_equal(t, " + frame + ")\\n\"],"
+                + "\"testTimeoutMs\":2000,\"deadlineMs\":9300,\"preloadMs\":5000}";
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(result.stdout().strip()).startsWith("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\"]");
+        System.out.println("@@learnai-measure@@ zonedFrameLibraryLoadMs=" + Math.max(0, reportedLoadMs(result)));
     }
 
     @Test

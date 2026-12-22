@@ -19,7 +19,8 @@ const REQUIRED = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunn
   'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
   'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
   'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol',
-    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue']
+    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue',
+    'storyThreeHundredFiftyOneZonedDatesAndNullableColumnsCrossByValue']
 
 const py = (script, args, env = {}) => spawnSync('python3', ['-I', script, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } })
 

@@ -20,6 +20,14 @@ class ValidationReportTest {
     }
 
     @Test
+    void storyThreeHundredFiftyOneTheMeasuredLibraryLoadTimeDoesNotChangeTheResult() {
+        String line = ValidationReport.MARKER + " " + TOKEN
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"ASSERTION\"],\"libraryLoadMs\":3120}\n";
+        assertThat(ValidationReport.parse(line, TOKEN, 2))
+                .contains(new ValidationReport("PASSED", List.of("PASSED", "ASSERTION")));
+    }
+
+    @Test
     void anyOtherOutputIsIgnored() {
         String all = " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"PASSED\"]}";
         assertThat(ValidationReport.parse(ValidationReport.MARKER + all, TOKEN, 2)).isEmpty();

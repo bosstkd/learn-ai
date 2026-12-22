@@ -19,8 +19,8 @@ const FILES = ['docker-compose.yml', 'docker-compose.devpilot.yml']
 const networksOf = (service) => Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {})
 
 describe('Story #248 : moteur d\'exécution Python dans les deux compose', () => {
-  test('image versionnée 1.7.0 : même tag pour l\'image, le proxy et le service', () => {
-    assert.equal(VERSION, '1.7.0')
+  test('image versionnée 1.8.0 : même tag pour l\'image, le proxy et le service', () => {
+    assert.equal(VERSION, '1.8.0')
     for (const file of FILES) {
       const { services } = loadCompose(join(ROOT, file)).config
       assert.equal(services['python-runner-image'].image, IMAGE, file)
@@ -307,7 +307,7 @@ describe('tableau d\'audit de #61 (docs/08-audit-exercice-pratique.md)', () => {
     assert.ok(requirements.length >= 14, 'toutes les exigences de la story')
     for (const row of requirements) assert.match(row, /`[^`]+\.(java|js|mjs|py)`/, `exigence sans test : ${row}`)
     for (const keyword of ['50 exécutions', 'tmpfs 64 Mo', '10 s', 'MEMORY_LIMIT', 'OUTPUT_TRUNCATED', 'fork bomb',
-      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.7.0', 'print(\'ok\')',
+      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.8.0', 'print(\'ok\')',
       // story #251
       'jeton', 'faux succès', 'Réussite enregistrée une fois', 'service coupé']) {
       assert.ok(requirements.some((r) => r.includes(keyword)), keyword)
@@ -336,7 +336,8 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
     'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
     'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
     'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol',
-    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue']
+    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue',
+    'storyThreeHundredFiftyOneZonedDatesAndNullableColumnsCrossByValue']
   const surefire = (names, skipped = []) => `<?xml version="1.0"?><testsuite tests="${names.length + skipped.length}" failures="0" errors="0" skipped="${skipped.length}">`
     + names.map(n => `<testcase name="${n}"/>`).join('')
     + skipped.map(n => `<testcase name="${n}"><skipped/></testcase>`).join('') + '</testsuite>'
@@ -347,7 +348,7 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
       writeFileSync(join(dir, 'p.log'), proxy)
       const out = join(dir, 'r.json')
       const b = spawnSync('python3', ['-I', SCRIPT, 'build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'),
-        '--status', 'ok', '--image', 'learnai-python-runner:1.7.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
+        '--status', 'ok', '--image', 'learnai-python-runner:1.8.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
       assert.equal(b.status, 0, b.stderr)
       const c = spawnSync('python3', ['-I', SCRIPT, 'check', out, '--summary'], { encoding: 'utf8' })
       return { report: JSON.parse(readFileSync(out, 'utf8')), check: c }
@@ -400,7 +401,8 @@ describe("story #324 : preuve réelle d'isolation conservée dans le dépôt (ac
     'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
     'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
     'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol',
-    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue']
+    'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue',
+    'storyThreeHundredFiftyOneZonedDatesAndNullableColumnsCrossByValue']
   const RUN = 'https://github.com/acme/learn-ai/actions/runs/123'
   function withRepo(fn) {
     const dir = mkdtempSync(join(tmpdir(), 'runner-evidence-'))
@@ -564,13 +566,14 @@ describe('story #339 : budget de chargement des bibliothèques et mesure du pass
     const dir = mkdtempSync(join(tmpdir(), 'runner-measure-'))
     try {
       for (const d of ['python-runner', 'docker-proxy']) mkdirSync(join(dir, d), { recursive: true })
-      writeFileSync(join(dir, 'python-runner/VERSION'), '1.7.0\n')
+      writeFileSync(join(dir, 'python-runner/VERSION'), '1.8.0\n')
       writeFileSync(join(dir, 'docker-proxy/proxy.py'), '# proxy\n')
       const names = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunningContainerHasEveryLimit',
         'aNetworkCallFails', 'aForkBombIsStopped', 'anInfiniteLoopIsKilledAfterTenSecondsWithTimeout',
         'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
         'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
-        'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol']
+        'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol',
+        'storyThreeHundredFiftyOneZonedDatesAndNullableColumnsCrossByValue']
       const last = 'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue'
       writeFileSync(join(dir, 's.xml'), `<testsuite tests="${names.length + 1}" failures="0" errors="0" skipped="0">`
         + names.map(n => `<testcase name="${n}"/>`).join('')

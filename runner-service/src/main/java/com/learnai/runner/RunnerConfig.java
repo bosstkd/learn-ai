@@ -16,6 +16,12 @@ public class RunnerConfig {
         return new ContainerJournal(properties.journalDir());
     }
 
+    /** Story #351 : mesures du chargement des bibliothèques, comparées au budget configuré. */
+    @Bean
+    PreloadMeasurements preloadMeasurements(RunnerProperties properties) {
+        return new PreloadMeasurements(properties.preloadAllowance().toMillis());
+    }
+
     @Bean
     PythonRunner pythonRunner(RunnerProperties properties, DockerEngine engine, ContainerJournal journal) {
         return new PythonRunner(properties, engine, journal);

@@ -1428,5 +1428,11 @@ conteneur neuf, supprimé à la fin.
 ### GET /api/health
 
 200 `{status: "UP", docker: "UP"|"UNAVAILABLE", authentication: "REQUIRED"|"MISSING_TOKEN"|"DISABLED", image,
-running, maxConcurrent}`.
+running, maxConcurrent, preload}`.
+
+`preload` = `{budgetMs, measured, lastMs, maxMs, p90Ms, overBudget, withinBudget}` : durée réelle du chargement des
+bibliothèques tierces (pandas, scikit-learn...) relevée à chaque validation dans la ligne signée du harnais
+(`libraryLoadMs`), comparée au budget `RUNNER_PRELOAD_ALLOWANCE` sur les 200 dernières mesures (`lastMs`, `maxMs`,
+`p90Ms` null tant qu'aucune validation n'a chargé de bibliothèque ; `withinBudget` faux si le 90e centile dépasse le
+budget, chaque dépassement est aussi journalisé en WARN).
 

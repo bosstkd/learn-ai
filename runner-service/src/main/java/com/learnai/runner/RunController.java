@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
  * TIMEOUT, MEMORY_LIMIT, OUTPUT_TRUNCATED) ; 503 + RunResult RUNNER_BUSY (Retry-After 1) ou RUNNER_UNAVAILABLE ;
  * 400 {status: INVALID_CODE} si le code est absent, trop long ou contient un octet nul.
  * POST /api/validations (story #251) : même contrat de réponse, harnais de validation (voir {@link #validate}).
- * GET /api/health : 200 {status UP, docker UP|UNAVAILABLE, authentication REQUIRED|MISSING_TOKEN|DISABLED, …}.
+ * GET /api/health : 200 {status UP, docker UP|UNAVAILABLE, authentication REQUIRED|MISSING_TOKEN|DISABLED,
+ * preload {budgetMs, measured, lastMs, maxMs, p90Ms, overBudget, withinBudget} (story #351), …}.
  * Story #254 : toute route sauf la santé exige l'en-tête {@link RunnerAuthentication#HEADER}.
  */
 @RestController
@@ -23,13 +24,15 @@ public class RunController {
     private final DockerEngine engine;
     private final RunnerProperties properties;
     private final RunnerAuthentication authentication;
+    private final PreloadMeasurements preload;
 
     public RunController(PythonRunner runner, DockerEngine engine, RunnerProperties properties,
-                         RunnerAuthentication authentication) {
+                         RunnerAuthentication authentication, PreloadMeasurements preload) {
         this.runner = runner;
         this.engine = engine;
         this.properties = properties;
         this.authentication = authentication;
+        this.preload = preload;
     }
 
     public record RunRequest(String code) {
@@ -79,6 +82,7 @@ public class RunController {
         }
         RunResult result = runner.validate(json,
                 (request.token() + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        preload.record(result.stdout(), request.token()); // story #351 : chargement mesuré à chaque validation
         return answer(result);
     }
 
@@ -135,6 +139,7 @@ public class RunController {
         health.put("running", runner.running());
         health.put("maxConcurrent", properties.maxConcurrent());
         health.put("authentication", authentication.state().name());
+        health.put("preload", preload.snapshot()); // story #351 : budget de chargement face aux mesures réelles
         return health;
     }
 }

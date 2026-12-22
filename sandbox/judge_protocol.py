@@ -138,6 +138,22 @@ OBJECT_DTYPE = "O"
 CATEGORY_DTYPE = "category"
 TIME_UNITS = frozenset(("ns", "us", "ms", "s", "m", "h", "D", "W", "M", "Y"))
 NAT = -(2 ** 63)  # valeur entière de NaT (date ou durée absente) dans numpy
+MAX_ZONE_LENGTH = 64
+_ZONE_CHARACTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_+-/:")
+# Story #351 : colonnes « nullables » de pandas (valeur absente = pd.NA) transmises PAR VALEUR, absente = None :
+# {type pandas: (type Python des valeurs, bornes entières (min, max) ou None)}.
+NULLABLE_DTYPES = {
+    **{"Int%d" % bits: (int, (-(2 ** (bits - 1)), 2 ** (bits - 1) - 1)) for bits in (8, 16, 32, 64)},
+    **{"UInt%d" % bits: (int, (0, 2 ** bits - 1)) for bits in (8, 16, 32, 64)},
+    "Float32": (float, None), "Float64": (float, None), "boolean": (bool, None),
+}
+
+
+def valid_zone(text):
+    """Story #351 (pur) : nom de fuseau horaire transmis avec des dates ("UTC", "Europe/Paris", "Etc/GMT+1"...) :
+    1..MAX_ZONE_LENGTH caractères de _ZONE_CHARACTERS, jamais un chemin (ni "/" initial, ni "..")."""
+    return type(text) is str and 0 < len(text) <= MAX_ZONE_LENGTH and set(text) <= _ZONE_CHARACTERS \
+        and not text.startswith("/") and ".." not in text
 
 
 def valid_dtype(text):
@@ -274,12 +290,16 @@ def frame_parts(body):
         raise WireError("malformed table")
     total = 0
     if index is not None:
-        if type(index) is not list or len(index) not in (2, 3) or type(index[1]) is not list:
+        if type(index) is not list or len(index) not in (2, 3, 4) or type(index[1]) is not list:
             raise WireError("malformed table")
         total += len(index[1])
         if total > MAX_WIRE_ITEMS:
             raise WireError("malformed table")
-        if len(index) == 3:
+        if len(index) == 4:  # story #351 : index de dates AVEC fuseau
+            if not valid_time_dtype(index[2]) or index[2][1] != "M" or not valid_zone(index[3]):
+                raise WireError("malformed table")
+            index = (_label(index[0]), _time_values(index[1]), index[2], index[3])
+        elif len(index) == 3:
             if not valid_time_dtype(index[2]):
                 raise WireError("malformed table")
             index = (_label(index[0]), _time_values(index[1]), index[2])
@@ -287,11 +307,15 @@ def frame_parts(body):
             index = (_label(index[0]), [_label(item) for item in index[1]])
     plain_columns, length = [], None
     for column in columns:
-        if type(column) is not list or len(column) not in (3, 4) or type(column[2]) is not list \
-                or (len(column) == 4) != (column[1] == CATEGORY_DTYPE):
+        if type(column) is not list or len(column) not in (3, 4) or type(column[2]) is not list:
             raise WireError("malformed table")
         name, dtype, values = column[:3]
-        if dtype not in (OBJECT_DTYPE, CATEGORY_DTYPE) and not valid_dtype(dtype) and not valid_time_dtype(dtype):
+        zoned = len(column) == 4 and valid_time_dtype(dtype)  # story #351 : dates avec fuseau
+        if (len(column) == 4) != (dtype == CATEGORY_DTYPE or zoned) \
+                or (zoned and (dtype[1] != "M" or not valid_zone(column[3]))):
+            raise WireError("malformed table")
+        if dtype not in (OBJECT_DTYPE, CATEGORY_DTYPE) and dtype not in NULLABLE_DTYPES and not valid_dtype(dtype) \
+                and not valid_time_dtype(dtype):
             raise WireError("malformed table")
         total += len(values) + 1
         if total > MAX_WIRE_ITEMS or (length is not None and len(values) != length):
@@ -306,8 +330,12 @@ def frame_parts(body):
             if any(not -1 <= code < len(categories) for code in codes):
                 raise WireError("malformed table")
             plain_columns.append((_label(name), dtype, codes, (categories, ordered)))
+        elif zoned:
+            plain_columns.append((_label(name), dtype, _time_values(values), column[3]))
         elif valid_time_dtype(dtype):
             plain_columns.append((_label(name), dtype, _time_values(values)))
+        elif dtype in NULLABLE_DTYPES:
+            plain_columns.append((_label(name), dtype, _nullable_values(dtype, values)))
         else:
             allowed = _CELL_TYPES.get(dtype, (bool, int, float))
             plain_columns.append((_label(name), dtype, [_plain(item, allowed) for item in values]))
@@ -316,9 +344,20 @@ def frame_parts(body):
     return kind, index, plain_columns, ref
 
 
+def _nullable_values(dtype, values):
+    """Story #351 : valeurs d'une colonne nullable (None = absente) du type annoncé, entiers dans leurs bornes. Pur."""
+    kind, bounds = NULLABLE_DTYPES[dtype]
+    allowed = (type(None), kind, int) if kind is float else (type(None), kind)
+    plain = [_plain(item, allowed) for item in values]
+    if bounds is not None and any(value is not None and not bounds[0] <= value <= bounds[1] for value in plain):
+        raise WireError("malformed table")
+    return plain
+
+
 def plain_column(column):
     """Story #339 (pur) : valeurs d'une colonne de `frame_parts` sans pandas : catégories décodées (None si absente),
-    dates/durées en entiers int64 (NAT si absente), autres valeurs telles quelles."""
+    dates/durées en entiers int64 (NAT si absente ; story #351 : instants UTC pour des dates avec fuseau), colonnes
+    nullables avec None pour une valeur absente, autres valeurs telles quelles."""
     if column[1] == CATEGORY_DTYPE:
         categories = column[3][0]
         return [None if code < 0 else categories[code] for code in column[2]]
@@ -337,8 +376,13 @@ def pandas_object(kind, index, columns, modules=None):
 
     def times(values, dtype):
         return numpy.array(values, dtype="<i8").view(dtype)
+
+    def zoned(values, dtype, zone, name=None):  # story #351 : instants UTC puis fuseau d'origine
+        return pandas.DatetimeIndex(times(values, dtype), name=name).tz_localize("UTC").tz_convert(zone)
     if index is None:
         labels = None
+    elif len(index) == 4:
+        labels = zoned(index[1], index[2], index[3], index[0])
     elif len(index) == 3:
         labels = pandas.Index(times(index[1], index[2]), name=index[0])
     else:
@@ -350,8 +394,12 @@ def pandas_object(kind, index, columns, modules=None):
             categories, ordered = column[3]
             data = pandas.Categorical.from_codes(values, categories=categories, ordered=ordered)
             return pandas.Series(data, name=name, index=labels)
+        if valid_time_dtype(dtype) and len(column) == 4:
+            return pandas.Series(zoned(values, dtype, column[3]), name=name, index=labels)
         if valid_time_dtype(dtype):
             return pandas.Series(times(values, dtype), name=name, index=labels)
+        if dtype in NULLABLE_DTYPES:  # story #351 : None => pd.NA du type nullable
+            return pandas.Series(values, dtype=dtype, name=name, index=labels)
         kind_of = object if dtype == OBJECT_DTYPE else numpy.dtype(dtype)
         return pandas.Series(values, dtype=kind_of, name=name, index=labels)
     if kind == "series":
@@ -1288,8 +1336,9 @@ def numpy_value(value, budget=None, module_of=type.__dict__["__module__"].__get_
 def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get__):
     """Story #327 : DataFrame ou Series pandas -> (nature, index, colonnes) en forme du protocole (corps du tag "p"
     sans la référence) ; None si ce n'en est pas une, si une valeur, un nom ou l'index n'est pas simple, si une
-    colonne est d'un autre type (dates avec fuseau, Int64 nullable, objets...) ou si elle est trop grande : elle restera une référence.
-    N'importe jamais pandas."""
+    colonne est d'un autre type (objets non simples, intervalles, périodes, chaînes « string »...) ou si elle est trop
+    grande : elle restera une référence. Story #351 : dates AVEC fuseau nommé et colonnes nullables (Int64, UInt8,
+    Float64, boolean...) passent par valeur. N'importe jamais pandas."""
     kind = type(value)
     module = module_of(kind)
     if type(module) is not str or not module.startswith("pandas."):
@@ -1303,6 +1352,9 @@ def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get
         if class_name(type(index)) == "RangeIndex" and index.start == 0 and index.step == 1 \
                 and getattr(index, "name", None) is None:
             wire_index = None
+        elif _zoned_dtype_of(getattr(index, "dtype", None)) is not None:  # story #351 : index de dates avec fuseau
+            dtype_text, zone = _zoned_dtype_of(index.dtype)
+            wire_index = [to_wire(index.name, _refuse, budget), _int_wire(index.array.asi8, budget), dtype_text, zone]
         elif _time_dtype_of(getattr(index, "dtype", None)) is not None:  # story #339 : index de dates/durées sans fuseau
             wire_index = [to_wire(index.name, _refuse, budget), _time_wire(index, budget),
                           _time_dtype_of(index.dtype)]
@@ -1335,6 +1387,60 @@ def _time_dtype_of(dtype, module_of=type.__dict__["__module__"].__get__):
     return text if getattr(dtype, "kind", None) in ("M", "m") and valid_time_dtype(text) else None
 
 
+def _zone_name(zone):
+    """Story #351 : nom IANA d'un fuseau (zoneinfo : key, pytz : zone ; UTC de datetime) ; None sinon. N'importe
+    rien."""
+    for attribute in ("key", "zone"):
+        name = getattr(zone, attribute, None)
+        if valid_zone(name):
+            return name
+    try:
+        text = str(zone)
+    except Exception:  # noqa: BLE001
+        return None
+    return "UTC" if text == "UTC" else None
+
+
+def _zoned_dtype_of(dtype, module_of=type.__dict__["__module__"].__get__):
+    """Story #351 : ("<M8[unité]", fuseau) d'un DatetimeTZDtype de pandas à fuseau NOMMÉ (None sinon : décalage fixe,
+    fuseau d'une autre bibliothèque => référence). N'importe rien."""
+    owner = module_of(type(dtype))
+    if type(owner) is not str or not owner.startswith("pandas.") or class_name(type(dtype)) != "DatetimeTZDtype":
+        return None
+    unit, zone = getattr(dtype, "unit", None), _zone_name(getattr(dtype, "tz", None))
+    text = "<M8[%s]" % unit if type(unit) is str else None
+    return (text, zone) if valid_time_dtype(text) and zone is not None else None
+
+
+def _int_wire(values, budget):
+    """Story #351 : entiers int64 (tableau numpy) en forme du protocole."""
+    data = values.tolist()
+    if type(data) is not list or any(type(item) is not int for item in data):
+        raise TypeError("not a plain value")
+    return [to_wire(item, _refuse, budget) for item in data]
+
+
+def _nullable_wire(label, column, dtype_name, budget):
+    """Story #351 : colonne nullable -> [nom, type, valeurs (None = absente)] ; valeurs relues par to_wire (types
+    exacts) et contrôlées par frame_parts avant l'envoi."""
+    data, missing = column.tolist(), column.isna().tolist()
+    if type(data) is not list or type(missing) is not list or len(data) != len(missing):
+        raise TypeError("not a plain value")
+    return [to_wire(label, _refuse, budget), dtype_name,
+            [to_wire(None if absent is True else _python_scalar(item), _refuse, budget)
+             for item, absent in zip(data, missing)]]
+
+
+def _python_scalar(item, module_of=type.__dict__["__module__"].__get__):
+    """Story #351 : scalaire numpy (numpy.int64...) -> valeur Python exacte (item()) ; le reste tel quel (to_wire
+    refusera tout type non simple)."""
+    owner = module_of(type(item))
+    if type(owner) is str and (owner == "numpy" or owner.startswith("numpy.")):
+        value = item.item()
+        return value if type(value) in (bool, int, float) else item
+    return item
+
+
 def _time_wire(values, budget):
     """Story #339 : dates/durées (colonne ou index) -> entiers int64 en forme du protocole (NaT = NAT)."""
     data = values.to_numpy().view("<i8").tolist()
@@ -1363,6 +1469,12 @@ def _column_wire(label, column, budget, module_of=type.__dict__["__module__"].__
     dtype = column.dtype
     owner = module_of(type(dtype))
     if type(owner) is str and owner.startswith("pandas."):
+        zoned = _zoned_dtype_of(dtype)
+        if zoned is not None:  # story #351 : dates avec fuseau = instants UTC (int64) + nom du fuseau
+            return [to_wire(label, _refuse, budget), zoned[0], _int_wire(column.array.asi8, budget), zoned[1]]
+        name = getattr(dtype, "name", None)
+        if type(name) is str and name in NULLABLE_DTYPES:  # story #351 : Int64, Float64, boolean...
+            return _nullable_wire(label, column, name, budget)
         return _category_wire(label, column, budget)  # story #339 ; autre type propre à pandas => référence
     if type(owner) is not str or not (owner == "numpy" or owner.startswith("numpy.")):
         return None  # type d'une autre bibliothèque : référence

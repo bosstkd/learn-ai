@@ -245,6 +245,7 @@ class PreloadOnceTest(unittest.TestCase):
         # chaque test n'a que 0,5 s alors que la bibliothèque met 1 s à charger ; le 1er test relance un apprenant
         report, result = run(code, [test_function("slow()"), test_function("assert version() == 'fake'")],
                              test_ms=500, deadline_ms=9000, prelude=prelude_for(folder))
+        self.assertIsInstance(report.pop("libraryLoadMs"), int)  # story #351 : chargement mesuré
         self.assertEqual(report, {"load": "PASSED", "tests": ["TIMEOUT", "PASSED"]}, result.stderr)
         # une fois par l'hôte des apprenants (hérité par les 2 apprenants), une fois par le juge (sa propre copie)
         self.assertEqual(self.loads(), 2)
