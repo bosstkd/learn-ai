@@ -32,7 +32,7 @@ public class PythonRunner {
     }
 
     public RunResult run(String code) {
-        return withSlot(() -> execute(ContainerSpec::body, code, null));
+        return withSlot(() -> execute(ContainerSpec::body, code, null, properties.timeout()));
     }
 
     /**
@@ -40,7 +40,8 @@ public class PythonRunner {
      * jeton écrit sur l'entrée standard juste après le démarrage. Mêmes limites, même file, même suppression.
      */
     public RunResult validate(String payload, byte[] stdin) {
-        return withSlot(() -> execute(ContainerSpec::validationBody, payload, stdin));
+        return withSlot(() -> execute(ContainerSpec::validationBody, payload, stdin,
+                properties.validationTimeout()));
     }
 
     private RunResult withSlot(java.util.function.Supplier<RunResult> action) {
@@ -68,7 +69,7 @@ public class PythonRunner {
     }
 
     private RunResult execute(java.util.function.BiFunction<RunnerProperties, String, java.util.Map<String, Object>> spec,
-                              String argument, byte[] stdin) {
+                              String argument, byte[] stdin, java.time.Duration timeout) {
         String name = ContainerSpec.newName();
         inFlight.add(name);
         long started = System.nanoTime();
@@ -83,7 +84,7 @@ public class PythonRunner {
                     input.send(stdin);
                 }
             }
-            OptionalInt exit = engine.await(name, properties.timeout());
+            OptionalInt exit = engine.await(name, timeout);
             DockerLogs.Captured output = engine.logs(name, properties.maxOutputBytes());
             boolean timedOut = exit.isEmpty();
             int exitCode = exit.orElse(-1);

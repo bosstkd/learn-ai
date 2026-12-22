@@ -70,7 +70,43 @@ function zip(dir) {
   return file
 }
 
+// Story #338 : preuve dérivée des conteneurs jetables, fonction pure appelée directement.
+function runnerContainers(isolation) {
+  const r = spawnSync('python3', ['-I', '-c', [
+    'import importlib.util, json, sys',
+    's = importlib.util.spec_from_file_location("h", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)',
+    'try:',
+    '    print(json.dumps(m.runner_containers(json.loads(sys.argv[2]))))',
+    'except m.ToolFailed as e:',
+    '    print(json.dumps({"error": str(e)}))'
+  ].join('\n'), SCRIPT, JSON.stringify(isolation)], { encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout)
+}
+
 describe('human-reviews.py', () => {
+  test('story #338: the disposable containers proof follows the isolation proof and its container checks', () => {
+    const checks = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunningContainerHasEveryLimit']
+    assert.equal(runnerContainers({ state: 'missing', reasons: ['none'], containerChecks: checks }).state, 'missing')
+    assert.deepEqual(runnerContainers({ state: 'valid', reasons: [], containerChecks: checks, provenChecks: [...checks, 'x'] }),
+      { id: 'runner-containers', state: 'valid', reasons: [], next: null })
+    const partial = runnerContainers({ state: 'valid', reasons: [], containerChecks: checks, provenChecks: [checks[1]] })
+    assert.equal(partial.state, 'stale')
+    assert.deepEqual(partial.reasons, [`container checks not proven: ${checks[0]}`])
+    assert.equal(runnerContainers({ state: 'stale', reasons: ['changed'], containerChecks: checks, provenChecks: checks }).state, 'stale')
+    assert.match(runnerContainers({ state: 'valid', reasons: [] }).error, /contrôles de conteneur absente/)
+    assert.match(runnerContainers({ state: 'weird', containerChecks: checks }).error, /état de preuve inconnu/)
+    // les contrôles de conteneur font partie des contrôles EXIGÉS de la preuve d'isolation, et sont des tests réels
+    const lists = spawnSync('python3', ['-I', '-c', 'import importlib.util,json,sys;s=importlib.util.spec_from_file_location("r",sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(json.dumps([m.CONTAINER_CHECKS,m.REQUIRED_CHECKS]))', join(ROOT, 'scripts', 'runner-isolation-report.py')], { encoding: 'utf8' })
+    const [container, required] = JSON.parse(lists.stdout)
+    assert.deepEqual(container, checks)
+    const source = readFileSync(join(ROOT, 'runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java'), 'utf8')
+    for (const name of container) {
+      assert.ok(required.includes(name), name)
+      assert.match(source, new RegExp(`@Test\\s+void ${name}\\(`))
+    }
+  })
+
   test('nothing started: three pending actions, each with its first command; --strict fails', () => withRepo(({ status, json }) => {
     const actions = json()
     assert.equal(actions.translations.state, 'not-started')
@@ -156,7 +192,7 @@ describe('human-reviews.py', () => {
     const r = spawnSync('python3', ['-I', SCRIPT, '--json'], { encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
     assert.deepEqual(JSON.parse(r.stdout).actions.map((a) => a.id), ['translations', 'glossary', 'ci-screenshots'])
-    assert.deepEqual(JSON.parse(r.stdout).ciProofs.map((p) => p.id), ['compose-wait', 'runner-isolation'])
+    assert.deepEqual(JSON.parse(r.stdout).ciProofs.map((p) => p.id), ['compose-wait', 'runner-isolation', 'runner-containers'])
   })
 
   // Story #324 : les preuves CI conservées dans le dépôt (compose up --wait, isolation réelle du moteur) sont rappelées
@@ -164,7 +200,8 @@ describe('human-reviews.py', () => {
   test('the CI proofs are listed with their next command, a recorded proof shows as valid', () => withRepo(({ dir, status }) => {
     let r = status('--json')
     let body = JSON.parse(r.stdout)
-    assert.deepEqual(body.ciProofs.map((p) => [p.id, p.state]), [['compose-wait', 'missing'], ['runner-isolation', 'missing']])
+    assert.deepEqual(body.ciProofs.map((p) => [p.id, p.state]), [['compose-wait', 'missing'], ['runner-isolation', 'missing'], ['runner-containers', 'missing']])
+    assert.match(body.ciProofs[2].next, /no Docker socket in DevPilot.*ci-evidence\.py fetch --proof runner-isolation/)
     assert.match(body.ciProofs[0].next, /compose-wait-check\.py record/)
     assert.match(body.ciProofs[1].next, /job "python-runner".*runner-isolation-report\.py record/)
     const text = status()
@@ -185,6 +222,20 @@ describe('human-reviews.py', () => {
     assert.equal(rec.status, 0, rec.stderr)
     body = JSON.parse(status('--json').stdout)
     assert.deepEqual(body.ciProofs[1], { id: 'runner-isolation', state: 'valid', reasons: [], next: null })
+    // Story #338 : les conteneurs jetables sont prouvés par la même preuve d'isolation
+    assert.deepEqual(body.ciProofs[2], { id: 'runner-containers', state: 'valid', reasons: [], next: null })
+    // registre qui ne prouve pas les contrôles de conteneur => conteneurs NON prouvés (stale), commande suivante donnée
+    const evidenceFile = join(dir, 'acceptance', 'runner-isolation-evidence.json')
+    const evidence = JSON.parse(readFileSync(evidenceFile, 'utf8'))
+    evidence.provenChecks = evidence.provenChecks.filter((n) => n !== 'fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA')
+    writeFileSync(evidenceFile, JSON.stringify(evidence))
+    body = JSON.parse(status('--json').stdout)
+    assert.equal(body.ciProofs[1].state, 'stale')
+    assert.equal(body.ciProofs[2].state, 'stale')
+    assert.ok(body.ciProofs[2].reasons.some((x) => /container checks not proven: fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA/.test(x)))
+    assert.match(body.ciProofs[2].next, /no Docker socket in DevPilot/)
+    assert.match(status().stdout, /runner-containers +stale +preuve CI/)
+    assert.match(readFileSync(handoff, 'utf8'), /Conteneurs jetables du runner-service \(déduits de la preuve d'isolation\) : missing/)
     // --strict ne regarde que les relectures humaines
     assert.equal(status('--strict').status, 1)
   }))

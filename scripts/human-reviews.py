@@ -29,6 +29,8 @@ Story #324 : le tableau rappelle aussi les PREUVES CI conservées dans le dépô
 un passage réel de la CI, jamais par DevPilot qui n'a ni Docker ni socket) : `compose-wait` (job « images »,
 `compose-wait-check.py evidence`) et `runner-isolation` (job « python-runner » : vrais conteneurs jetables du
 runner-service, vrai proxy ; `runner-isolation-report.py evidence`) : état missing|stale|valid et commande suivante.
+Story #338 : + `runner-containers`, DÉRIVÉE de `runner-isolation` (DevPilot n'a pas de socket Docker) : valide
+seulement si les contrôles de conteneur (`CONTAINER_CHECKS` de runner-isolation-report.py) sont prouvés.
 Elles sont informatives ici (--strict ne porte que sur les relectures humaines ; devpilot-verify les exige séparément
 pour une diffusion publique).
 
@@ -154,7 +156,14 @@ TITLES = {'translations': 'Traductions françaises (cours, roadmap, positionneme
 CI_PROOFS = (('compose-wait', 'compose-wait-check.py', ['evidence', '--json']),
              ('runner-isolation', 'runner-isolation-report.py', ['evidence', '--json']))
 PROOF_TITLES = {'compose-wait': 'Preuve réelle de `docker compose up --wait` (job CI « images »)',
-                'runner-isolation': 'Isolation réelle du moteur d\'exécution Python (job CI « python-runner »)'}
+                'runner-isolation': 'Isolation réelle du moteur d\'exécution Python (job CI « python-runner »)',
+                'runner-containers': 'Conteneurs jetables du runner-service (déduits de la preuve d\'isolation)'}
+# Story #338 : DevPilot n'a pas de socket Docker ; les conteneurs jetables ne sont prouvés que par la preuve
+# d'isolation (contrôles « aucun orphelin après 50 exécutions » et « limites du conteneur en cours ») ou en recette.
+RUNNER_CONTAINERS_NEXT = ('no Docker socket in DevPilot: prove the disposable runner-service containers with the '
+                          'runner-isolation proof (CI job "python-runner", then GITHUB_TOKEN=… python3 '
+                          'scripts/ci-evidence.py fetch --proof runner-isolation) or by the delivery acceptance '
+                          '(scripts/python-runner-smoke.sh)')
 
 
 def proof(proof_id, result):
@@ -166,9 +175,33 @@ def proof(proof_id, result):
             'next': None if state == 'valid' else result.get('next')}
 
 
+def runner_containers(isolation):
+    """Preuve DÉRIVÉE des conteneurs jetables (pur) d'après `runner-isolation-report.py evidence --json`.
+
+    Valide seulement si la preuve d'isolation est valide ET que ses contrôles prouvés comprennent chaque contrôle de
+    conteneur (`containerChecks`) ; sinon même état que la preuve d'isolation (missing reste missing)."""
+    base = proof('runner-containers', isolation)
+    required = list(isolation.get('containerChecks') or [])
+    proven = set(isolation.get('provenChecks') or [])
+    if not required:
+        raise ToolFailed('runner-containers : liste des contrôles de conteneur absente')
+    missing = [name for name in required if name not in proven]
+    reasons = list(base['reasons'])
+    if missing and base['state'] != 'missing':
+        reasons.append('container checks not proven: ' + ', '.join(missing))
+    state = base['state'] if base['state'] != 'valid' or not missing else 'stale'
+    return {'id': 'runner-containers', 'state': state, 'reasons': reasons,
+            'next': None if state == 'valid' else RUNNER_CONTAINERS_NEXT}
+
+
 def _ci_proofs(scripts, root):
-    return [proof(pid, _tool_json([os.path.join(scripts, tool), *args, '--root', root]))
-            for pid, tool, args in CI_PROOFS]
+    proofs = []
+    for pid, tool, args in CI_PROOFS:
+        result = _tool_json([os.path.join(scripts, tool), *args, '--root', root])
+        proofs.append(proof(pid, result))
+        if pid == 'runner-isolation':
+            proofs.append(runner_containers(result))
+    return proofs
 
 
 def recordable(actions):
@@ -372,13 +405,13 @@ def main(argv=None):
             count = f"{a['ticked']}/{a['total']} case(s)" if a.get('total') is not None else ''
             if a['id'] == 'translations' and a['state'] != DONE:
                 count += f", {a['pendingUnits']} unité(s) à relire dont {a['readyUnits']} prête(s)"
-            print(f"{a['id']:16} {a['state']:12} {count}")
+            print(f"{a['id']:17} {a['state']:12} {count}")
             if a['next']:
-                print(f"                 -> {a['next']}")
+                print(f"                  -> {a['next']}")
         for p in proofs:
-            print(f"{p['id']:16} {p['state']:12} preuve CI (registre acceptance/)")
+            print(f"{p['id']:17} {p['state']:12} preuve CI (registre acceptance/)")
             if p['next']:
-                print(f"                 -> {p['next']}")
+                print(f"                  -> {p['next']}")
         print(f'human-reviews: {len(pending)} relecture(s) humaine(s) restante(s) sur {len(actions)} '
               + ('(diffusion publique refusée d\'ici là)' if pending else '(toutes inscrites)'))
     return 1 if args.strict and pending else 0

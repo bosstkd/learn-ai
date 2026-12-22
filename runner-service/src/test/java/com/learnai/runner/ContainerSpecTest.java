@@ -15,7 +15,7 @@ class ContainerSpecTest {
     void theContainerHasNoNetworkAReadOnlyRootATmpfsOf64MbANonRootUserAndBoundedResources() {
         Map<String, Object> body = ContainerSpec.body(RunnerProperties.defaults("http://p:2375"), "print('ok')");
         Map<String, Object> host = (Map<String, Object>) body.get("HostConfig");
-        assertThat(body.get("Image")).isEqualTo("learnai-python-runner:1.6.0");
+        assertThat(body.get("Image")).isEqualTo("learnai-python-runner:1.7.0");
         assertThat(body.get("Cmd")).isEqualTo(List.of("print('ok')"));
         assertThat(body.get("NetworkDisabled")).isEqualTo(true);
         assertThat(host.get("NetworkMode")).isEqualTo("none");
@@ -77,22 +77,35 @@ class ContainerSpecTest {
         assertThat(RunnerProperties.tmpfsBytes("64m")).isEqualTo(64L * 1024 * 1024);
         assertThat(RunnerProperties.tmpfsBytes("1024k")).isEqualTo(1024L * 1024);
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, Duration.ofSeconds(11), 0, 0, 0, null,
-                null, 0, 0, null, 0, null, null)).hasMessageContaining("10 s");
+                null, 0, 0, null, 0, null, null, null)).hasMessageContaining("10 s");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 512L * 1024 * 1024, 0, 0, null,
-                null, 0, 0, null, 0, null, null)).hasMessageContaining("256");
+                null, 0, 0, null, 0, null, null, null)).hasMessageContaining("256");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 1_000_000_000L, 0, null,
-                null, 0, 0, null, 0, null, null)).hasMessageContaining("CPU");
+                null, 0, 0, null, 0, null, null, null)).hasMessageContaining("CPU");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 128, null,
-                null, 0, 0, null, 0, null, null)).hasMessageContaining("64");
+                null, 0, 0, null, 0, null, null, null)).hasMessageContaining("64");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, "128m",
-                null, 0, 0, null, 0, null, null)).hasMessageContaining("tmpfs");
+                null, 0, 0, null, 0, null, null, null)).hasMessageContaining("tmpfs");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, null,
-                "0:0", 0, 0, null, 0, null, null)).hasMessageContaining("non root");
+                "0:0", 0, 0, null, 0, null, null, null)).hasMessageContaining("non root");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, null,
-                null, 100_000, 0, null, 0, null, null)).hasMessageContaining("64 KiB");
+                null, 100_000, 0, null, 0, null, null, null)).hasMessageContaining("64 KiB");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, null,
-                null, 0, 8, null, 0, null, null)).hasMessageContaining("max-concurrent");
+                null, 0, 8, null, 0, null, null, null)).hasMessageContaining("max-concurrent");
         assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, null,
-                null, 0, 0, Duration.ofSeconds(6), 0, null, null)).hasMessageContaining("5 s");
+                null, 0, 0, Duration.ofSeconds(6), 0, null, null, null)).hasMessageContaining("5 s");
+    }
+
+    @Test
+    void storyThreeThirtyNineTheLoadingOfLibrariesHasItsOwnCappedBudget() {
+        RunnerProperties d = RunnerProperties.defaults("http://p");
+        assertThat(d.preloadAllowance()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(d.validationTimeout()).isEqualTo(Duration.ofSeconds(15));
+        assertThat(new RunnerProperties("http://p", null, null, Duration.ofSeconds(4), 0, 0, 0, null, null, 0, 0,
+                null, 0, null, null, Duration.ZERO).validationTimeout()).isEqualTo(Duration.ofSeconds(4));
+        assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, null, null, 0, 0,
+                null, 0, null, null, Duration.ofSeconds(6))).hasMessageContaining("preload-allowance");
+        assertThatThrownBy(() -> new RunnerProperties("http://p", null, null, null, 0, 0, 0, null, null, 0, 0,
+                null, 0, null, null, Duration.ofSeconds(-1))).hasMessageContaining("preload-allowance");
     }
 }

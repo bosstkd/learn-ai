@@ -65,6 +65,8 @@ public class RunController {
         payload.put("tests", request.tests());
         payload.put("testTimeoutMs", perTest);
         payload.put("deadlineMs", deadline);
+        // Story #339 : budget propre au chargement des bibliothèques (validate.py : seul l'excédent réduit l'échéance)
+        payload.put("preloadMs", properties.preloadAllowance().toMillis());
         if (Boolean.TRUE.equals(request.details())) {
             // Story #254 : tests VISIBLES d'un exercice noté : messages et sortie de l'apprenant dans la ligne signée.
             payload.put("details", true);

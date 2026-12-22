@@ -20,6 +20,10 @@ Story #324 : la preuve RÉELLE (job CI python-runner : vrais conteneurs jetables
   evidence [--evidence F] [--strict] [--json]
                                   état du registre : missing, stale (source surveillée modifiée, contrôle exigé non
                                   prouvé, URL absente), valid ; commande suivante ; code 1 seulement avec --strict.
+
+Story #339 : MESURES du passage réel (lignes « @@learnai-measure@@ clé=entier … » écrites par RealDockerIsolationTest,
+ex. libraryLoadMs = chargement de pandas + scikit-learn sous 0,5 CPU) relevées dans le XML surefire (`measures`),
+gardées dans le rapport (`measurements`), le résumé de la CI, le registre versionné et `evidence --json`.
 """
 import argparse
 import datetime
@@ -43,6 +47,9 @@ REQUIRED_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRun
                    "storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter",
                    "storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol",
                    "storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue")
+# Story #338 : contrôles qui prouvent les CONTENEURS JETABLES du runner-service (un conteneur neuf, limité, supprimé
+# par exécution) : DevPilot n'a pas de socket Docker, ils ne sont vus que par ce passage réel (ou en recette).
+CONTAINER_CHECKS = ("fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA", "theRunningContainerHasEveryLimit")
 
 
 def parse_surefire(text):
@@ -56,6 +63,20 @@ def parse_surefire(text):
             passed.append(case.get("name", ""))
     return {key: int(root.get(key, "0") or 0) for key in ("tests", "failures", "errors", "skipped")} | {
         "passed": sorted(passed)}
+
+
+MEASURE = re.compile(r"@@learnai-measure@@((?: +[A-Za-z][A-Za-z0-9]{0,63}=\d{1,12})+) *$", re.M)
+
+
+def measures(text):
+    """Story #339 (pur) : {clé: entier} des lignes « @@learnai-measure@@ clé=entier … » d'un texte (XML surefire :
+    sortie des tests) ; la dernière valeur d'une clé l'emporte ; ligne mal formée ignorée."""
+    found = {}
+    for match in MEASURE.finditer(text or ""):
+        for pair in match.group(1).split():
+            key, value = pair.split("=")
+            found[key] = int(value)
+    return dict(sorted(found.items()))
 
 
 def parse_unittest(text):
@@ -77,6 +98,7 @@ def build(surefire_text, proxy_text, status, docker_version="", image="", leftov
         "javaTests": parse_surefire(surefire_text),
         "proxyTests": parse_unittest(proxy_text),
         "leftovers": leftovers,
+        "measurements": measures(surefire_text),
     }
 
 
@@ -119,6 +141,8 @@ def summary(report, found):
              f"{java.get('failures', 0) + java.get('errors', 0)} en échec |",
              f"| Tests du proxy réel | {proxy.get('ran', 0)} lancés, {proxy.get('skipped', 0)} sautés |",
              f"| Conteneurs restants | {report.get('leftovers', 0)} |"]
+    lines += [f"| Mesure {key} | {value} |" for key, value in sorted((report.get("measurements") or {}).items())
+              if isinstance(value, int)]
     lines += [f"| Problème | {reason} |" for reason in found]
     return "\n".join(lines) + "\n"
 
@@ -181,7 +205,15 @@ def evidence_of(report, report_text, run_url, sources, at=None):
             "dockerVersion": report.get("dockerVersion"), "image": report.get("image"),
             "provenChecks": sorted(name for name in REQUIRED_CHECKS if name in (java.get("passed") or [])),
             "javaTests": java.get("tests", 0), "proxyTests": proxy.get("ran", 0),
+            "measurements": _measurements(report),
             "sourcesSha256": dict(sorted(sources.items()))}, []
+
+
+def _measurements(report):
+    found = report.get("measurements") if isinstance(report, dict) else None
+    if not isinstance(found, dict):
+        return {}
+    return {key: value for key, value in sorted(found.items()) if isinstance(key, str) and type(value) is int}
 
 
 def evidence_state(evidence, sources, required=REQUIRED_CHECKS):
@@ -298,10 +330,17 @@ def evidence_command(args):
         evidence = {}
     state, reasons = evidence_state(evidence, sources)
     if args.json:
+        proven = evidence.get("provenChecks") if isinstance(evidence, dict) else None
         print(json.dumps({"state": state, "reasons": reasons, "evidence": path,
-                          "next": None if state == "valid" else NEXT_ACTION}))
+                          "next": None if state == "valid" else NEXT_ACTION,
+                          "provenChecks": sorted(p for p in proven if isinstance(p, str))
+                          if isinstance(proven, list) else [],
+                          "containerChecks": list(CONTAINER_CHECKS),
+                          "measurements": _measurements(evidence)}))
     elif state == "valid":
         print(f"[runner-isolation] real Docker isolation proof valid ({evidence.get('runUrl')})")
+        for key, value in _measurements(evidence).items():
+            print(f"[runner-isolation] measured by that run: {key} = {value}")
     else:
         print(f"[runner-isolation] ATTENTION real Docker isolation proof {state}: " + "; ".join(reasons),
               file=sys.stderr)
