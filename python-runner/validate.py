@@ -4,7 +4,9 @@ Fait passer le code de l'apprenant aux tests CACHÉS d'un exercice et écrit UNE
 
   1. lit le JETON aléatoire sur l'entrée standard (une ligne, hexadécimal) dans le SUPERVISEUR seulement, puis ferme
      l'entrée standard ;
-  2. lit la charge en PREMIER argument : JSON {"code": str, "tests": [str], "testTimeoutMs": int, "deadlineMs": int} ;
+  2. lit la charge en PREMIER argument : JSON {"code": str, "tests": [str], "testTimeoutMs": int, "deadlineMs": int,
+     "preloadMs": int facultatif (story #339 : budget PROPRE au chargement des bibliothèques tierces, 0..MAX_PRELOAD_MS,
+     absent = 0)} ;
   3. fait exécuter le code de l'apprenant et les tests dans DEUX interpréteurs (story #302, voir plus bas) ;
   4. écrit sur la sortie standard : "@@learnai-validation@@ <jeton> <json>" où json =
      {"load": STATUT, "tests": [STATUT, …]} (même ordre que les tests), STATUT parmi PASSED, ASSERTION, EXCEPTION,
@@ -70,6 +72,8 @@ JUDGE_MODULES = frozenset((
 # JUGE charge SA propre copie (jamais celle, modifiable, de l'apprenant) ; un tableau numpy passe par valeur.
 THIRD_PARTY_MODULES = ("numpy", "pandas", "scipy", "sklearn")
 PRELOAD_TIMEOUT_MESSAGE = "Time limit exceeded while loading the libraries."
+# Story #339 : budget du chargement des bibliothèques tierces, EN PLUS de l'échéance des tests (plafond).
+MAX_PRELOAD_MS = 5000
 MAX_REPORT_BYTES = 256 * 1024
 PR_SET_DUMPABLE = 4
 MAX_MESSAGE = 300
@@ -117,7 +121,31 @@ def parse_payload(text):
     deadline = payload.get("deadlineMs", 9000)
     if not isinstance(per_test, int) or not isinstance(deadline, int) or per_test <= 0 or deadline <= 0:
         return None
+    if preload_ms(payload) is None:
+        return None
     return code, tests, per_test / 1000.0, deadline / 1000.0, payload.get("details") is True
+
+
+def preload_ms(payload):
+    """Story #339 (pur) : budget de chargement des bibliothèques d'une charge (dict) en ms : 0 si absent, None si
+    invalide (pas un entier, négatif ou au-delà de MAX_PRELOAD_MS)."""
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("preloadMs", 0)
+    if type(value) is not int or not 0 <= value <= MAX_PRELOAD_MS:
+        return None
+    return value
+
+
+def preload_seconds(text):
+    """Story #339 (pur) : budget de chargement en s d'une charge JSON (texte ou octets) ; 0.0 si absent ou illisible
+    (la charge a déjà été contrôlée par parse_payload / parse_judge_request)."""
+    try:
+        payload = json.loads(text)
+    except (TypeError, ValueError, UnicodeDecodeError):
+        return 0.0
+    value = preload_ms(payload)
+    return (value or 0) / 1000.0
 
 
 def escape(text, ord_=ord, len_=len, hexdigits="0123456789abcdef",
@@ -410,13 +438,15 @@ def preload(names):
     return loaded
 
 
-def split_payload(parsed):
+def split_payload(parsed, preload=0.0):
     """Story #302 (pur) : part de l'HÔTE des apprenants (le code, jamais les tests) et part du JUGE (les tests, jamais
-    le code)."""
+    le code) ; story #339 : `preload` (s) > 0 => "preloadMs" dans la part du juge."""
     code, tests, per_test, deadline, details = parsed
-    return ({"code": code, "details": details},
-            {"tests": tests, "testTimeoutMs": int(per_test * 1000), "deadlineMs": int(deadline * 1000),
-             "details": details})
+    judge_part = {"tests": tests, "testTimeoutMs": int(per_test * 1000), "deadlineMs": int(deadline * 1000),
+                  "details": details}
+    if preload > 0:
+        judge_part["preloadMs"] = int(round(preload * 1000))
+    return {"code": code, "details": details}, judge_part
 
 
 # --- APPRENANT -----------------------------------------------------------------------------------------------------
@@ -592,7 +622,15 @@ def parse_judge_request(data):
         return None
     if type(per_test) is not int or type(deadline) is not int or per_test <= 0 or deadline <= 0:
         return None
+    if preload_ms(request) is None:
+        return None
     return tests, per_test / 1000.0, deadline / 1000.0, request.get("details") is True
+
+
+def remaining_deadline(deadline, spent, allowance):
+    """Story #339 (pur) : échéance des tests (s) après un chargement de `spent` s : le chargement est d'abord pris sur
+    son budget propre `allowance`, seul l'excédent est retiré de l'échéance."""
+    return deadline - max(0.0, spent - allowance)
 
 
 def judge_module(name, state=None):
@@ -636,8 +674,8 @@ def host_modules(message):
 def wait_for_host(channel, budget, load=None):
     """Story #327 : JUGE, avant le crochet et hors du délai d'un test : attend l'annonce de l'hôte, charge SA copie
     des bibliothèques nommées par le code (l'hôte charge les siennes en même temps), puis attend que l'hôte ait fini.
-    Au plus `budget` secondes (échéance globale) : True si prêt, False si le délai est dépassé ; `LearnerGone` si
-    l'hôte a disparu."""
+    Au plus `budget` secondes (échéance globale + budget de chargement, story #339) : True si prêt, False si le délai
+    est dépassé ; `LearnerGone` si l'hôte a disparu."""
     load = load if load is not None else preload
     set_handler, sigalrm = signal.signal, signal.SIGALRM
     previous = set_handler(sigalrm, signal.default_int_handler)
@@ -823,20 +861,24 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
     silence(stdout_fd, stderr_fd)
     hide_supervisor()  # non « dumpable » : l'apprenant, de même uid, ne peut pas lire ses tests en mémoire
     forget_ctypes()
-    parsed = parse_judge_request(read_all(request_fd))
+    raw = read_all(request_fd)
+    parsed = parse_judge_request(raw)
     if parsed is None:
         return 1
     tests, per_test, deadline, details = parsed
+    allowance = preload_seconds(raw)
     snapshot = dict(builtins.__dict__)
     state = {"armed": False}
     begun = time.monotonic()
     preload(named_modules("\n".join(tests)))  # bibliothèques tierces des tests : avant le crochet
     channel = protocol.Channel(channel_in, channel_out, MAX_OUTPUT)
     try:
-        ready = wait_for_host(channel, deadline - (time.monotonic() - begun))
+        ready = wait_for_host(channel, deadline + allowance - (time.monotonic() - begun))
     except protocol.LearnerGone:
         return 1
-    deadline -= time.monotonic() - begun  # story #327 : le chargement compte dans l'échéance, jamais dans un test
+    # story #327 : le chargement ne compte jamais dans le délai d'un test ; story #339 : il est pris d'abord sur son
+    # budget propre (preloadMs), seul l'excédent réduit l'échéance des tests
+    deadline = remaining_deadline(deadline, time.monotonic() - begun, allowance)
     if not ready or deadline <= 0:
         extra = None
         if details:
@@ -989,7 +1031,8 @@ def main(argv, stdin, stdout_fd=1, stderr_fd=2):
         stop_everything()
         os.write(stderr_fd, b"invalid validation request\n")
         return INVALID
-    host_part, judge_part = split_payload(parsed)
+    preload = preload_seconds(argv[1])
+    host_part, judge_part = split_payload(parsed, preload)
     for fd, part in ((code_w, host_part), (request_w, judge_part)):
         try:
             protocol.write_all(fd, json.dumps(part).encode("utf-8"))
@@ -998,7 +1041,7 @@ def main(argv, stdin, stdout_fd=1, stderr_fd=2):
         finally:
             os.close(fd)
     _, tests, _, deadline, details = parsed
-    limit = time.monotonic() + deadline + GRACE_SECONDS
+    limit = time.monotonic() + deadline + preload + GRACE_SECONDS
     data, timed_out = collect(report_r, judge_pid, limit, time.monotonic, select_module.select, os.read, os.waitpid,
                               os.kill)
     os.close(report_r)

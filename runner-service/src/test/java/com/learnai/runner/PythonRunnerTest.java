@@ -18,7 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 class PythonRunnerTest {
     private static RunnerProperties props(Duration queueWait) {
         return new RunnerProperties("http://proxy:2375", null, null, null, 0, 0, 0, null, null, 0, 0, queueWait, 0,
-                null, null);
+                null, null, null);
     }
 
     private final FakeDockerEngine engine = new FakeDockerEngine();
@@ -185,5 +185,15 @@ class PythonRunnerTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void storyThreeThirtyNineOnlyAValidationContainerGetsTheLoadingBudget() {
+        PythonRunner runner = new PythonRunner(props(null), engine, new ContainerJournal(""));
+        engine.behaviour = code -> FakeDockerEngine.Outcome.exit(0, "", "");
+        runner.run("print('ok')");
+        assertThat(engine.lastTimeout).isEqualTo(Duration.ofSeconds(10));
+        runner.validate("{}", "ab\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        assertThat(engine.lastTimeout).isEqualTo(Duration.ofSeconds(15));
     }
 }

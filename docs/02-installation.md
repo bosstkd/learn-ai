@@ -113,7 +113,7 @@
 | `PYTHON_RUNNER_URL` | vide (compose : `http://runner:8090`) | Adresse du service d'exécution Python (boutons « Run », « Validate » et exercice noté « Run the tests »). Vide ou service indisponible = repli sur le bac à sable `sandbox` si `CODE_ENGINE=auto` ; sans les deux : 503 `CODE_RUNNER_UNAVAILABLE` (page utilisable) |
 | `PYTHON_RUNNER_TOKEN` | vide | Jeton partagé backend ↔ service d'exécution (en-tête `X-Runner-Token`, au moins 32 caractères). Vide = jeton lu ou généré dans `PYTHON_RUNNER_TOKEN_FILE` (jamais dans le dépôt) |
 | `PYTHON_RUNNER_TOKEN_FILE` | vide (compose : `/var/lib/learnai-runner-secret/token`) | Fichier du jeton, généré par le backend (48 octets aléatoires, droits 644) sur le volume nommé `runner-secret`, lu en lecture seule par `runner` |
-| `PYTHON_RUNNER_CLIENT_TIMEOUT` | `PT15S` | Délai du backend pour une réponse du service d'exécution (au-delà : indisponible) |
+| `PYTHON_RUNNER_CLIENT_TIMEOUT` | `PT20S` | Délai du backend pour une réponse du service d'exécution (au-delà : indisponible) ; couvre `RUNNER_TIMEOUT` + `RUNNER_PRELOAD_ALLOWANCE` + `RUNNER_QUEUE_WAIT` |
 | `PYTHON_RUNNER_TIMEOUT_SECONDS` | `10` | Délai d'exécution annoncé à l'apprenant (même valeur que `RUNNER_TIMEOUT`) |
 | `PYTHON_RUNNER_TEST_TIMEOUT` | `PT2S` | Délai de chaque test caché du bouton « Validate » (borné par le délai global du service) |
 | `PYTHON_RUNNER_HEALTH_CACHE` | `PT10S` | Durée pendant laquelle la santé du service d'exécution (bouton « Validate » actif ou non) est gardée en mémoire ; `PT0S` = relue à chaque affichage |
@@ -168,8 +168,9 @@ Variables lues par `docker-compose.yml` (recette) et `docker-compose.devpilot.ym
 | `SHARED_ADDRESS_SECRET` | vide | Secret de l'en-tête d'adresse partagée, transmis au backend ET au conteneur web ; vide = secret généré par le backend dans `proxy-secret` et lu par web |
 | `ADMIN_EMAILS` | (vide) | Transmis au backend : comptes administrateurs (écran Admin de la banque d'examen) |
 | `CODE_SANDBOX_TIMEOUT`, `CODE_SANDBOX_MAX_CONCURRENT` | `PT10S`, `4` | Transmis au backend (exercices de code) ; `CODE_SANDBOX_DIR` est fixé à `/var/lib/learnai-sandbox` (volume `sandbox-queue`, partagé avec le service `sandbox`) |
-| `PYTHON_RUNNER_VERSION` | `1.6.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
+| `PYTHON_RUNNER_VERSION` | `1.7.0` | Version de l'image d'exécution `learnai-python-runner` (construite par le service `python-runner-image`, autorisée par `docker-proxy`, utilisée par `runner`) ; doit être celle de `python-runner/VERSION` |
 | `RUNNER_MAX_CONCURRENT`, `RUNNER_QUEUE_WAIT`, `RUNNER_TIMEOUT` | `4`, `PT5S`, `PT10S` | Transmis au service d'exécution Python `runner` : exécutions simultanées, attente avant `RUNNER_BUSY`, durée maximale d'une exécution (plafonds : valeurs supérieures refusées au démarrage) |
+| `RUNNER_PRELOAD_ALLOWANCE` | `PT5S` | Budget propre au chargement des bibliothèques (numpy, pandas, scikit-learn) d'une validation par tests cachés, en plus de `RUNNER_TIMEOUT` (0 à 5 s, plafond refusé au-delà) : seul son excédent réduit le temps des tests |
 | `CODE_SANDBOX_ISOLATION` | `required` (recette), `auto` (DevPilot, image) | Isolation du noyau Landlock de chaque exécution (service `sandbox`) : `required` = le bac à sable refuse de démarrer sans Landlock (noyau >= 5.13, Landlock actif au démarrage du noyau, profil seccomp qui l'autorise), `kernel` = Landlock OU noyau gVisor (avec `SANDBOX_RUNTIME=runsc`, qui n'offre pas Landlock), `auto` = exécute quand même en le signalant dans le journal et le battement, `off` = désactivée |
 | `SANDBOX_RUNTIME` | `runc` | Runtime du conteneur `sandbox` en recette ; `runsc` = gVisor s'il est installé sur l'hôte (avec `CODE_SANDBOX_ISOLATION=kernel`) |
 | `DEPLOY_SANDBOX_CHECK` | `1` | `scripts/deploy.sh` : `0` saute le contrôle d'isolation du bac à sable avant déploiement (ATTENTION affichée) |
@@ -329,7 +330,7 @@ REQUIRE_REAL_TOOLS=1 node --test deploy-tests/*.test.mjs
 
 ### Moteur d'exécution Python
 
-Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.6.0` puis vérifie
+Trois services du compose : `python-runner-image` (construit l'image `learnai-python-runner:1.7.0` puis vérifie
 `print('ok')` sous les limites d'exécution puis reste démarré, sain, sans rien faire : compatible avec
 `docker compose up --wait`), `docker-proxy` (seul service avec le socket Docker, en
 recette ; réseau interne `runner-docker`) et `runner` (service d'exécution, port 8090 exposé seulement sur les réseaux
@@ -351,7 +352,8 @@ ni le backend ni `web` n'ont le socket Docker.
 - Variables propres au service `runner` (préfixe `RUNNER_`) : `RUNNER_DOCKER_URL` (`http://docker-proxy:2375`),
   `RUNNER_IMAGE`, `RUNNER_TIMEOUT`, `RUNNER_MEMORY_BYTES` (268435456), `RUNNER_NANO_CPUS` (500000000),
   `RUNNER_PIDS_LIMIT` (64), `RUNNER_TMPFS_SIZE` (64m), `RUNNER_MAX_OUTPUT_BYTES` (65536), `RUNNER_MAX_CONCURRENT`,
-  `RUNNER_QUEUE_WAIT`, `RUNNER_MAX_CODE_LENGTH` (20000), `RUNNER_JOURNAL_DIR`, `RUNNER_CLEANUP_INTERVAL` (PT1M).
+  `RUNNER_QUEUE_WAIT`, `RUNNER_MAX_CODE_LENGTH` (20000), `RUNNER_JOURNAL_DIR`, `RUNNER_CLEANUP_INTERVAL` (PT1M),
+  `RUNNER_PRELOAD_ALLOWANCE` (PT5S, budget de chargement des bibliothèques d'une validation, 5 s au plus).
   Proxy : `DOCKER_PROXY_IMAGE` (seule image autorisée), `DOCKER_PROXY_UPSTREAM` (`/var/run/docker.sock`).
 
 ## Intégration continue

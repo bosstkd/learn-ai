@@ -30,7 +30,7 @@ public class PythonRunConfig {
 
     @Bean
     public RunnerServiceClient runnerServiceClient(@Value("${app.python-runner.url:}") String url,
-                                                   @Value("${app.python-runner.client-timeout:PT15S}") Duration timeout,
+                                                   @Value("${app.python-runner.client-timeout:PT20S}") Duration timeout,
                                                    @Value("${app.python-runner.health-cache:PT10S}") Duration healthCache,
                                                    @Value("${app.python-runner.token:}") String token,
                                                    @Value("${app.python-runner.token-file:}") String tokenFile,

@@ -17,6 +17,8 @@ import java.util.function.Function;
  * d'un programme selon son code. Pannes programmables pour vérifier la suppression garantie.
  */
 class FakeDockerEngine implements DockerEngine {
+    /** Story #339 : délai demandé au dernier await (exécution ou validation). */
+    volatile Duration lastTimeout;
     record Outcome(Integer exitCode, String stdout, String stderr, boolean hang) {
         static Outcome exit(int code, String out, String err) {
             return new Outcome(code, out, err, false);
@@ -61,6 +63,7 @@ class FakeDockerEngine implements DockerEngine {
     @Override
     public OptionalInt await(String name, Duration timeout) {
         calls.add("wait");
+        lastTimeout = timeout;
         try {
             maybeFail("wait");
             CountDownLatch g = gate;

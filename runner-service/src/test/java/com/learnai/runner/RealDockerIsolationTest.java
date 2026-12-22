@@ -180,13 +180,31 @@ class RealDockerIsolationTest {
                 + "    pandas.testing.assert_frame_equal(t, pandas.DataFrame({'x': [1, 2, 3], 'y': [2.0, 4.0, 6.0]}))\\n\","
                 + "\"def test_slow():\\n    slow()\\n\","
                 + "\"def test_slope():\\n    assert abs(slope() - 2.0) < 1e-9\\n\"],"
-                + "\"testTimeoutMs\":2000,\"deadlineMs\":9300}";
+                + "\"testTimeoutMs\":2000,\"deadlineMs\":9300,\"preloadMs\":5000}";
         long started = System.nanoTime();
         RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         long elapsedMs = (System.nanoTime() - started) / 1_000_000;
         System.out.println("story #327 : validation pandas + scikit-learn en " + elapsedMs + " ms");
         assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
                 + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\",\"TIMEOUT\",\"PASSED\"]}");
+        // Story #339 : MESURE du chargement réel sous 0,5 CPU = validation qui charge pandas + scikit-learn moins la
+        // même validation sans bibliothèque ; ligne @@learnai-measure@@ relevée par runner-isolation-report.py
+        // (rapport puis registre versionné acceptance/runner-isolation-evidence.json).
+        long baseline = timedValidation(token, "def f():\\n    return 1\\n");
+        long loaded = timedValidation(token, "import pandas\\nimport sklearn.linear_model\\ndef f():\\n    return 1\\n");
+        System.out.println("@@learnai-measure@@ libraryLoadMs=" + Math.max(0, loaded - baseline)
+                + " pandasSklearnValidationMs=" + elapsedMs);
+    }
+
+    private long timedValidation(String token, String code) {
+        String payload = "{\"code\":\"" + code + "\",\"tests\":[\"def test_f():\\n    assert f() == 1\\n\"],"
+                + "\"testTimeoutMs\":2000,\"deadlineMs\":9300,\"preloadMs\":5000}";
+        long started = System.nanoTime();
+        RunResult result = runner.validate(payload, (token + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        long elapsed = (System.nanoTime() - started) / 1_000_000;
+        assertThat(result.stdout().strip()).isEqualTo("@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\"]}");
+        return elapsed;
     }
 
     @Test

@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Story #250 : client HTTP du service d'exécution ({@code POST <url>/api/runs {code}}, JSON UTF-8). Délai CLIENT
- * {@code app.python-runner.client-timeout} (15 s : 10 s d'exécution + 5 s d'attente d'une place au plus côté
- * service). 200 => issue de l'exécution ; 503 RUNNER_BUSY => occupé ; toute autre réponse, panne réseau ou délai =>
+ * {@code app.python-runner.client-timeout} (20 s : 10 s d'exécution + 5 s de chargement des bibliothèques d'une
+ * validation (story #339) + 5 s d'attente d'une place au plus côté service). 200 => issue de l'exécution ; 503 RUNNER_BUSY => occupé ; toute autre réponse, panne réseau ou délai =>
  * RUNNER_UNAVAILABLE (journalisé, jamais d'exception).
  */
 public class HttpPythonRunClient implements PythonRunClient {

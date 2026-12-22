@@ -35,7 +35,7 @@ d'exécution Python », ou poste avec Docker) ; les autres tournent dans `devpil
 | Proxy du socket : seulement create, start, wait, logs, delete ; exec, volume, privileged refusés | `docker-proxy/tests/test_proxy.py` (faux moteur Docker ; vrai moteur avec `DOCKER_PROXY_REAL_URL`) |
 | Ni le backend ni Nginx n'ont le socket ; service joignable seulement sur le réseau interne | `deploy-tests/python-runner.test.mjs` |
 | 4 exécutions simultanées au plus, attente 5 s puis RUNNER_BUSY | `runner-service/src/test/java/com/learnai/runner/PythonRunnerTest.java`, `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` |
-| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.6.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
+| Image Python 3.12, numpy/pandas/scikit-learn figés, tag learnai-python-runner:1.7.0 | `python-runner/tests/test_run.py`, `deploy-tests/python-runner.test.mjs` ; Docker réel (versions importées) : `runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java` |
 | Déploiement via docker-compose, santé verte, print('ok') réussit | `deploy-tests/python-runner.test.mjs` (`scripts/python-runner-smoke.sh` contre un faux service), `runner-service/src/test/java/com/learnai/runner/RunControllerTest.java` ; Docker réel : `scripts/docker-smoke-test.sh` (SMOKE_RUNNER) |
 | Bouton « Run » (#250) : Appel du service, stdout/stderr séparés, Unicode, erreur Python (type, ligne, message) | `backend/src/test/java/com/learnai/exercise/PythonRunIntegrationTest.java`, `backend/src/test/java/com/learnai/exercise/PythonErrorTest.java`, `frontend/tests/CodeConsole.test.js` |
 | Bouton « Run » (#250) : Délai client 15 s, service arrêté ou réponse illisible => indisponible, UTF-8 | `backend/src/test/java/com/learnai/exercise/HttpPythonRunClientTest.java` |
@@ -81,9 +81,12 @@ Ses exigences figurent dans le tableau ci-dessus (lignes « Bouton « Run » (#2
   Story #327 : une DataFrame ou une Series pandas aux valeurs simples passe aussi par valeur et devient une table du
   pandas DU JUGE ; les bibliothèques tierces nommées par le code sont chargées une seule fois par l'hôte des
   apprenants, hors du délai d'un test (`python-runner/tests/test_story_327.py` ; mesure sous les vraies limites :
-  `RealDockerIsolationTest`, contrôle exigé par le rapport d'isolation). Restent des références : les autres objets
-  de l'apprenant (table de dates ou de catégories, modèle scikit-learn, instance d'une classe de l'apprenant...),
-  dont chaque opération est un appel à l'apprenant : sans effet sur le score, plus lent.
+  `RealDockerIsolationTest`, contrôle exigé par le rapport d'isolation). Story #339 : les tables de dates/durées sans
+  fuseau et de catégories passent aussi par valeur, et le chargement des bibliothèques a son propre budget (5 s au
+  plus) au lieu de consommer l'échéance des tests (`python-runner/tests/test_story_339.py`, mesure réelle
+  `libraryLoadMs` dans le rapport d'isolation). Restent des références : les autres objets de l'apprenant (dates
+  avec fuseau, modèle scikit-learn, instance d'une classe de l'apprenant...), dont chaque opération est un appel à
+  l'apprenant : sans effet sur le score, plus lent.
 - Repli bac à sable (DevPilot) : des processus neufs par exécution (Landlock, limites du noyau, crochet d'audit,
   dossier de travail neuf supprimé ensuite), pas un conteneur neuf : sans socket Docker, et sans `CAP_SYS_ADMIN`
   (refusé par DevPilot), ni conteneur ni espace de noms neuf ne peut être créé ; la frontière reste le conteneur

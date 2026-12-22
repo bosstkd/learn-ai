@@ -35,8 +35,10 @@ tests et ne charge jamais le code de l'apprenant. Entre les deux, des lignes JSO
   (colonnes de booléens/entiers/flottants, ou colonnes « object » de valeurs simples) passe PAR VALEUR (tag "p" :
   nature, index, colonnes) et devient une vraie table du pandas DU JUGE (`frames`) : pandas.testing,
   DataFrame.equals... comparent alors des données, sans aller-retour vers l'apprenant ; sans pandas chez le juge, ou
-  table d'un autre type (dates, catégories...), elle reste une référence ; dans l'autre sens, une table d'un test
-  devient chez l'apprenant une table de SON pandas (dictionnaire de listes / liste sans pandas) ;
+  table d'un autre type, elle reste une référence ; dans l'autre sens, une table d'un test devient chez l'apprenant
+  une table de SON pandas (dictionnaire de listes / liste sans pandas) ; story #339 : colonnes et index de DATES ou
+  de DURÉES sans fuseau (datetime64/timedelta64 numpy, transmis en entiers int64, NaT compris) et colonnes de
+  CATÉGORIES (codes + catégories simples + ordonné) passent aussi par valeur ;
 - story #325, SORTIE AU FIL DE L'EAU : la sortie affichée par l'apprenant est transmise au juge dès qu'elle est écrite
   (message ["out", texte, tronqué], `LearnerLink.output`, cumulée par `Channel.output_text`) : un apprenant relancé
   après un délai ne fait plus perdre la sortie des précédents.
@@ -133,6 +135,9 @@ def _digits(text):
 SPECIAL_TAGS = ("j", "x", "m", "o", "a", "p")
 FRAME_KINDS = ("frame", "series")
 OBJECT_DTYPE = "O"
+CATEGORY_DTYPE = "category"
+TIME_UNITS = frozenset(("ns", "us", "ms", "s", "m", "h", "D", "W", "M", "Y"))
+NAT = -(2 ** 63)  # valeur entière de NaT (date ou durée absente) dans numpy
 
 
 def valid_dtype(text):
@@ -141,6 +146,15 @@ def valid_dtype(text):
         return False
     body = text[1:] if text[0] in "<>|=" else text
     return len(body) >= 2 and body[0] in ARRAY_KINDS and body[1:].isdigit() and 0 < int(body[1:]) <= 16
+
+
+def valid_time_dtype(text):
+    """Story #339 (pur) : type numpy de dates ou de durées SANS fuseau, petit-boutiste ou natif ("<M8[ns]",
+    "<m8[s]"...). Leurs valeurs sont transmises en entiers int64 (NaT = NAT)."""
+    if type(text) is not str or not 6 <= len(text) <= 8 or text[0] not in "<=" or text[1] not in "Mm" \
+            or text[2:4] != "8[" or text[-1] != "]":
+        return False
+    return text[4:-1] in TIME_UNITS
 
 
 def array_parts(body):
@@ -224,11 +238,34 @@ def _label(wire):
     return value
 
 
+def _time_values(values):
+    """Story #339 : valeurs int64 d'une colonne/d'un index de dates ou de durées (NaT compris). Pur."""
+    plain = [_plain(item, (int,)) for item in values]
+    if any(not NAT <= value < 2 ** 63 for value in plain):
+        raise WireError("malformed table")
+    return plain
+
+
+def _category_parts(extra):
+    """Story #339 : [catégories, ordonné] d'une colonne de catégories -> (catégories, ordonné) ; catégories simples,
+    distinctes, jamais None. Pur."""
+    if type(extra) is not list or len(extra) != 2 or type(extra[0]) is not list or type(extra[1]) is not bool:
+        raise WireError("malformed table")
+    categories = [_label(item) for item in extra[0]]
+    if any(item is None or type(item) is tuple for item in categories) or len(set(categories)) != len(categories):
+        raise WireError("malformed table")
+    return categories, extra[1]
+
+
 def frame_parts(body):
     """Story #327 (pur) : corps d'un tag "p" [nature, index, colonnes, référence] contrôlé -> (nature, index,
     colonnes, référence) en VRAIES valeurs : nature "frame"|"series" ; index None (index par défaut 0..n-1) ou
     (nom, [valeurs]) ; colonnes [(nom, type, [valeurs])] (une seule pour une Series), type = type numpy simple
-    ("<i8"...) ou "O" (valeurs simples). Longueurs égales, au plus MAX_WIRE_ITEMS valeurs. Sinon WireError."""
+    ("<i8"...) ou "O" (valeurs simples). Longueurs égales, au plus MAX_WIRE_ITEMS valeurs. Sinon WireError.
+
+    Story #339 : index de dates/durées = [nom, [entiers int64], type] -> (nom, [entiers], type) ; colonne de
+    dates/durées = type `valid_time_dtype`, valeurs entières int64 ; colonne de catégories = [nom, "category",
+    [codes -1..n-1], [[catégories], ordonné]] -> (nom, "category", [codes], ([catégories], ordonné))."""
     if type(body) is not list or len(body) != 4:
         raise WireError("malformed table")
     kind, index, columns, ref = body
@@ -237,49 +274,91 @@ def frame_parts(body):
         raise WireError("malformed table")
     total = 0
     if index is not None:
-        if type(index) is not list or len(index) != 2 or type(index[1]) is not list:
+        if type(index) is not list or len(index) not in (2, 3) or type(index[1]) is not list:
             raise WireError("malformed table")
         total += len(index[1])
         if total > MAX_WIRE_ITEMS:
             raise WireError("malformed table")
-        index = (_label(index[0]), [_label(item) for item in index[1]])
+        if len(index) == 3:
+            if not valid_time_dtype(index[2]):
+                raise WireError("malformed table")
+            index = (_label(index[0]), _time_values(index[1]), index[2])
+        else:
+            index = (_label(index[0]), [_label(item) for item in index[1]])
     plain_columns, length = [], None
     for column in columns:
-        if type(column) is not list or len(column) != 3 or type(column[2]) is not list:
+        if type(column) is not list or len(column) not in (3, 4) or type(column[2]) is not list \
+                or (len(column) == 4) != (column[1] == CATEGORY_DTYPE):
             raise WireError("malformed table")
-        name, dtype, values = column
-        if dtype != OBJECT_DTYPE and not valid_dtype(dtype):
+        name, dtype, values = column[:3]
+        if dtype not in (OBJECT_DTYPE, CATEGORY_DTYPE) and not valid_dtype(dtype) and not valid_time_dtype(dtype):
             raise WireError("malformed table")
         total += len(values) + 1
         if total > MAX_WIRE_ITEMS or (length is not None and len(values) != length):
             raise WireError("malformed table")
         length = len(values)
-        allowed = _CELL_TYPES.get(dtype, (bool, int, float))
-        plain_columns.append((_label(name), dtype, [_plain(item, allowed) for item in values]))
+        if dtype == CATEGORY_DTYPE:
+            categories, ordered = _category_parts(column[3])
+            total += len(categories)
+            if total > MAX_WIRE_ITEMS:
+                raise WireError("malformed table")
+            codes = [_plain(item, (int,)) for item in values]
+            if any(not -1 <= code < len(categories) for code in codes):
+                raise WireError("malformed table")
+            plain_columns.append((_label(name), dtype, codes, (categories, ordered)))
+        elif valid_time_dtype(dtype):
+            plain_columns.append((_label(name), dtype, _time_values(values)))
+        else:
+            allowed = _CELL_TYPES.get(dtype, (bool, int, float))
+            plain_columns.append((_label(name), dtype, [_plain(item, allowed) for item in values]))
     if index is not None and length is not None and len(index[1]) != length:
         raise WireError("malformed table")
     return kind, index, plain_columns, ref
 
 
+def plain_column(column):
+    """Story #339 (pur) : valeurs d'une colonne de `frame_parts` sans pandas : catégories décodées (None si absente),
+    dates/durées en entiers int64 (NAT si absente), autres valeurs telles quelles."""
+    if column[1] == CATEGORY_DTYPE:
+        categories = column[3][0]
+        return [None if code < 0 else categories[code] for code in column[2]]
+    return list(column[2])
+
+
 def pandas_object(kind, index, columns, modules=None):
     """Story #327 : table du pandas DÉJÀ CHARGÉ par ce processus (jamais importé ici) d'après `frame_parts` ; sans
-    pandas : liste (Series) ou dictionnaire {colonne: liste} (DataFrame)."""
+    pandas : liste (Series) ou dictionnaire {colonne: liste} (DataFrame), voir `plain_column`."""
     modules = modules if modules is not None else sys.modules
     pandas, numpy = modules.get("pandas"), modules.get("numpy")
     if pandas is None or numpy is None:
         if kind == "series":
-            return list(columns[0][2])
-        return {name: list(values) for name, _, values in columns}
-    labels = None if index is None else pandas.Index(index[1], name=index[0])
+            return plain_column(columns[0])
+        return {column[0]: plain_column(column) for column in columns}
 
-    def series(name, dtype, values):
+    def times(values, dtype):
+        return numpy.array(values, dtype="<i8").view(dtype)
+    if index is None:
+        labels = None
+    elif len(index) == 3:
+        labels = pandas.Index(times(index[1], index[2]), name=index[0])
+    else:
+        labels = pandas.Index(index[1], name=index[0])
+
+    def series(name, column):
+        dtype, values = column[1], column[2]
+        if dtype == CATEGORY_DTYPE:
+            categories, ordered = column[3]
+            data = pandas.Categorical.from_codes(values, categories=categories, ordered=ordered)
+            return pandas.Series(data, name=name, index=labels)
+        if valid_time_dtype(dtype):
+            return pandas.Series(times(values, dtype), name=name, index=labels)
         kind_of = object if dtype == OBJECT_DTYPE else numpy.dtype(dtype)
         return pandas.Series(values, dtype=kind_of, name=name, index=labels)
     if kind == "series":
-        return series(*columns[0])
-    frame = pandas.DataFrame({position: series(None, dtype, values)
-                              for position, (_, dtype, values) in enumerate(columns)}, index=labels)
-    frame.columns = pandas.Index([name for name, _, _ in columns])
+        return series(columns[0][0], columns[0])
+    frame = pandas.DataFrame({position: series(None, column) for position, column in enumerate(columns)},
+                             index=labels)
+    frame.columns = pandas.Index([column[0] for column in columns])
     return frame
 
 
@@ -1209,7 +1288,7 @@ def numpy_value(value, budget=None, module_of=type.__dict__["__module__"].__get_
 def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get__):
     """Story #327 : DataFrame ou Series pandas -> (nature, index, colonnes) en forme du protocole (corps du tag "p"
     sans la référence) ; None si ce n'en est pas une, si une valeur, un nom ou l'index n'est pas simple, si une
-    colonne est d'un autre type (dates, catégories...) ou si elle est trop grande : elle restera une référence.
+    colonne est d'un autre type (dates avec fuseau, Int64 nullable, objets...) ou si elle est trop grande : elle restera une référence.
     N'importe jamais pandas."""
     kind = type(value)
     module = module_of(kind)
@@ -1224,6 +1303,9 @@ def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get
         if class_name(type(index)) == "RangeIndex" and index.start == 0 and index.step == 1 \
                 and getattr(index, "name", None) is None:
             wire_index = None
+        elif _time_dtype_of(getattr(index, "dtype", None)) is not None:  # story #339 : index de dates/durées sans fuseau
+            wire_index = [to_wire(index.name, _refuse, budget), _time_wire(index, budget),
+                          _time_dtype_of(index.dtype)]
         else:
             wire_index = [to_wire(index.name, _refuse, budget), [to_wire(item, _refuse, budget)
                                                                  for item in index.tolist()]]
@@ -1244,11 +1326,49 @@ def pandas_value(value, budget=None, module_of=type.__dict__["__module__"].__get
     return body[0], body[1], body[2]
 
 
+def _time_dtype_of(dtype, module_of=type.__dict__["__module__"].__get__):
+    """Story #339 : texte du type numpy de dates/durées sans fuseau d'un dtype (None sinon). N'importe rien."""
+    owner = module_of(type(dtype))
+    if type(owner) is not str or not (owner == "numpy" or owner.startswith("numpy.")):
+        return None
+    text = getattr(dtype, "str", None)
+    return text if getattr(dtype, "kind", None) in ("M", "m") and valid_time_dtype(text) else None
+
+
+def _time_wire(values, budget):
+    """Story #339 : dates/durées (colonne ou index) -> entiers int64 en forme du protocole (NaT = NAT)."""
+    data = values.to_numpy().view("<i8").tolist()
+    if type(data) is not list:
+        raise TypeError("not a plain value")
+    return [to_wire(item, _refuse, budget) for item in data]
+
+
+def _category_wire(label, column, budget, module_of=type.__dict__["__module__"].__get__):
+    """Story #339 : colonne de catégories (CategoricalDtype de pandas) de catégories simples -> [nom, "category",
+    codes, [catégories, ordonné]] ; None si ce n'en est pas une (ou catégories non simples : référence)."""
+    dtype = column.dtype
+    owner = module_of(type(dtype))
+    if type(owner) is not str or not owner.startswith("pandas.") or class_name(type(dtype)) != "CategoricalDtype":
+        return None
+    categories = dtype.categories.tolist()
+    codes = column.cat.codes.tolist()
+    ordered = dtype.ordered
+    if type(categories) is not list or type(codes) is not list or type(ordered) is not bool:
+        return None
+    return [to_wire(label, _refuse, budget), CATEGORY_DTYPE, [to_wire(code, _refuse, budget) for code in codes],
+            [[to_wire(item, _refuse, budget) for item in categories], ordered]]
+
+
 def _column_wire(label, column, budget, module_of=type.__dict__["__module__"].__get__):
     dtype = column.dtype
     owner = module_of(type(dtype))
+    if type(owner) is str and owner.startswith("pandas."):
+        return _category_wire(label, column, budget)  # story #339 ; autre type propre à pandas => référence
     if type(owner) is not str or not (owner == "numpy" or owner.startswith("numpy.")):
-        return None  # type propre à pandas (Int64 nullable, chaînes, catégories, dates avec fuseau...) : référence
+        return None  # type d'une autre bibliothèque : référence
+    time_dtype = _time_dtype_of(dtype)
+    if time_dtype is not None:  # story #339 : dates/durées sans fuseau
+        return [to_wire(label, _refuse, budget), time_dtype, _time_wire(column, budget)]
     kind = getattr(dtype, "kind", None)
     if kind == OBJECT_DTYPE:
         type_name = OBJECT_DTYPE

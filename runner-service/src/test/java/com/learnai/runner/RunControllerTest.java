@@ -88,7 +88,7 @@ class RunControllerTest {
                 .filter(b -> b.containsKey("Entrypoint")).findFirst().orElseThrow();
         String payload = ((java.util.List<?>) body.get("Cmd")).get(0).toString();
         assertThat(payload).contains("\"tests\":[\"def test_a()").contains("\"testTimeoutMs\":1500")
-                .contains("\"deadlineMs\":9300").doesNotContain(token);
+                .contains("\"deadlineMs\":9300").contains("\"preloadMs\":5000").doesNotContain(token);
         assertThat(engine.calls).containsSubsequence("create", "attach", "start", "wait", "logs", "delete");
         assertThat(engine.containers).isEmpty();
     }
@@ -121,7 +121,7 @@ class RunControllerTest {
         mvc.perform(get("/api/health")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.docker").value("UP"))
-                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.6.0"))
+                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.7.0"))
                 .andExpect(jsonPath("$.maxConcurrent").value(4));
         engine.available = false;
         mvc.perform(get("/api/health")).andExpect(status().isOk()).andExpect(jsonPath("$.docker").value("UNAVAILABLE"));

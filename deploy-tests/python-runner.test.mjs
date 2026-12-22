@@ -19,8 +19,8 @@ const FILES = ['docker-compose.yml', 'docker-compose.devpilot.yml']
 const networksOf = (service) => Array.isArray(service.networks) ? service.networks : Object.keys(service.networks ?? {})
 
 describe('Story #248 : moteur d\'exécution Python dans les deux compose', () => {
-  test('image versionnée 1.6.0 : même tag pour l\'image, le proxy et le service', () => {
-    assert.equal(VERSION, '1.6.0')
+  test('image versionnée 1.7.0 : même tag pour l\'image, le proxy et le service', () => {
+    assert.equal(VERSION, '1.7.0')
     for (const file of FILES) {
       const { services } = loadCompose(join(ROOT, file)).config
       assert.equal(services['python-runner-image'].image, IMAGE, file)
@@ -307,7 +307,7 @@ describe('tableau d\'audit de #61 (docs/08-audit-exercice-pratique.md)', () => {
     assert.ok(requirements.length >= 14, 'toutes les exigences de la story')
     for (const row of requirements) assert.match(row, /`[^`]+\.(java|js|mjs|py)`/, `exigence sans test : ${row}`)
     for (const keyword of ['50 exécutions', 'tmpfs 64 Mo', '10 s', 'MEMORY_LIMIT', 'OUTPUT_TRUNCATED', 'fork bomb',
-      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.6.0', 'print(\'ok\')',
+      'exec, volume, privileged', 'RUNNER_BUSY', 'learnai-python-runner:1.7.0', 'print(\'ok\')',
       // story #251
       'jeton', 'faux succès', 'Réussite enregistrée une fois', 'service coupé']) {
       assert.ok(requirements.some((r) => r.includes(keyword)), keyword)
@@ -347,7 +347,7 @@ describe("story #254 : rapport du passage d'isolation sur le vrai Docker", () =>
       writeFileSync(join(dir, 'p.log'), proxy)
       const out = join(dir, 'r.json')
       const b = spawnSync('python3', ['-I', SCRIPT, 'build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'),
-        '--status', 'ok', '--image', 'learnai-python-runner:1.6.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
+        '--status', 'ok', '--image', 'learnai-python-runner:1.7.0', '--docker-version', '27.0', '--out', out, ...extra], { encoding: 'utf8' })
       assert.equal(b.status, 0, b.stderr)
       const c = spawnSync('python3', ['-I', SCRIPT, 'check', out, '--summary'], { encoding: 'utf8' })
       return { report: JSON.parse(readFileSync(out, 'utf8')), check: c }
@@ -538,5 +538,62 @@ print(json.dumps({
     // le jeton est lu APRÈS la création de l'exécutant
     assert.ok(harness.indexOf('pid = os.fork()') < harness.indexOf('token = read_token(stdin)'))
     assert.ok(existsSync(join(ROOT, 'docker-proxy/tests/test_attach_chain.py')))
+  })
+})
+
+describe('story #339 : budget de chargement des bibliothèques et mesure du passage réel', () => {
+  test('les deux compose donnent au runner un budget de chargement <= 5 s et au backend un délai qui le couvre', () => {
+    for (const file of ['docker-compose.yml', 'docker-compose.devpilot.yml']) {
+      const { services } = loadCompose(join(ROOT, file)).config
+      const runner = environmentOf(services.runner)
+      assert.equal(runner.RUNNER_PRELOAD_ALLOWANCE, 'PT5S', file)
+      assert.equal(runner.RUNNER_TIMEOUT, 'PT10S', file)
+      // 10 s d'exécution + 5 s de chargement + 5 s d'attente d'une place
+      assert.equal(environmentOf(services.backend).PYTHON_RUNNER_CLIENT_TIMEOUT, 'PT20S', file)
+    }
+    const props = readFileSync(join(ROOT, 'runner-service/src/main/java/com/learnai/runner/RunnerProperties.java'), 'utf8')
+    assert.match(props, /MAX_PRELOAD_ALLOWANCE = Duration\.ofSeconds\(5\)/)
+    const validate = readFileSync(join(ROOT, 'python-runner/validate.py'), 'utf8')
+    assert.match(validate, /MAX_PRELOAD_MS = 5000/)
+    const real = readFileSync(join(ROOT, 'runner-service/src/test/java/com/learnai/runner/RealDockerIsolationTest.java'), 'utf8')
+    assert.match(real, /@@learnai-measure@@ libraryLoadMs=/)
+  })
+
+  test('les mesures du XML surefire vont dans le rapport, le résumé, le registre et evidence --json', () => {
+    const SCRIPT = join(ROOT, 'scripts/runner-isolation-report.py')
+    const dir = mkdtempSync(join(tmpdir(), 'runner-measure-'))
+    try {
+      for (const d of ['python-runner', 'docker-proxy']) mkdirSync(join(dir, d), { recursive: true })
+      writeFileSync(join(dir, 'python-runner/VERSION'), '1.7.0\n')
+      writeFileSync(join(dir, 'docker-proxy/proxy.py'), '# proxy\n')
+      const names = ['fiftyRunsIncludingFailuresLeaveNoOrphanInDockerPsA', 'theRunningContainerHasEveryLimit',
+        'aNetworkCallFails', 'aForkBombIsStopped', 'anInfiniteLoopIsKilledAfterTenSecondsWithTimeout',
+        'allocatingOneGigabyteGivesMemoryLimit', 'storyTwoFiftyOneAValidationSignsItsResultWithTheTokenReadOnStdin',
+        'storyTwoFiftyFourADetailedValidationCarriesMessagesAndOutput', 'storyTwoSixtyThreeTheSupervisorStopsALearnerThatBlocksTheAlarm',
+        'storyThreeHundredTwoTheTestsRunOutsideTheLearnerInterpreter', 'storyThreeHundredTwentyFiveTestObjectsAndNumpyCrossTheProtocol']
+      const last = 'storyThreeHundredTwentySevenPandasAndSklearnLoadOnceAndFramesCrossByValue'
+      writeFileSync(join(dir, 's.xml'), `<testsuite tests="${names.length + 1}" failures="0" errors="0" skipped="0">`
+        + names.map(n => `<testcase name="${n}"/>`).join('')
+        + `<testcase name="${last}"><system-out><![CDATA[story #327 : validation en 8000 ms
+@@learnai-measure@@ libraryLoadMs=3120 pandasSklearnValidationMs=8000
+@@learnai-measure@@ broken=x
+]]></system-out></testcase></testsuite>`)
+      writeFileSync(join(dir, 'p.log'), 'Ran 12 tests in 1.0s\n\nOK\n')
+      const py = (...args) => spawnSync('python3', ['-I', SCRIPT, ...args], { encoding: 'utf8' })
+      assert.equal(py('build', '--surefire', join(dir, 's.xml'), '--proxy-log', join(dir, 'p.log'), '--status', 'ok',
+        '--out', join(dir, 'r.json')).status, 0)
+      const report = JSON.parse(readFileSync(join(dir, 'r.json'), 'utf8'))
+      assert.deepEqual(report.measurements, { libraryLoadMs: 3120, pandasSklearnValidationMs: 8000 })
+      assert.match(py('check', join(dir, 'r.json'), '--summary').stdout, /\| Mesure libraryLoadMs \| 3120 \|/)
+      const ev = join(dir, 'ev.json')
+      const rec = py('record', join(dir, 'r.json'), '--run-url', 'https://github.com/a/b/actions/runs/9', '--root', dir,
+        '--evidence', ev)
+      assert.equal(rec.status, 0, rec.stderr)
+      assert.deepEqual(JSON.parse(readFileSync(ev, 'utf8')).measurements, report.measurements)
+      const state = JSON.parse(py('evidence', '--root', dir, '--evidence', ev, '--json').stdout)
+      assert.equal(state.state, 'valid')
+      assert.deepEqual(state.measurements, report.measurements)
+      assert.match(py('evidence', '--root', dir, '--evidence', ev).stdout, /measured by that run: libraryLoadMs = 3120/)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
