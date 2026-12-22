@@ -369,4 +369,104 @@ describe('human-reviews.py', () => {
     assert.equal(done.status, 0, done.stdout)
     assert.match(done.stdout, /0 relecture\(s\) humaine\(s\) restante\(s\) sur 3/)
   }))
+
+  // Story #350 : --fetch-ci récupère en une fois le jeu de captures CI et les preuves CI manquants. Les deux outils de
+  // téléchargement (ci-evidence.py, ci-screenshots.py fetch) sont remplacés par des doubles qui notent leurs appels ;
+  // tout le reste (progress, evidence) est l'outil réel.
+  function fakeScripts(dir) {
+    const scripts = join(dir, 'fake-scripts')
+    mkdirSync(scripts)
+    const log = join(dir, 'fetch-calls.log')
+    const real = (name) => [
+      'import runpy, sys',
+      `sys.argv[0] = ${JSON.stringify(join(ROOT, 'scripts', name))}`,
+      'runpy.run_path(sys.argv[0], run_name="__main__")'
+    ].join('\n')
+    const fake = (label, codeVar) => [
+      'import os, sys',
+      `with open(${JSON.stringify(log)}, "a") as f: f.write(${JSON.stringify(label)} + " " + " ".join(sys.argv[1:]) + "\\n")`,
+      `sys.exit(int(os.environ.get(${JSON.stringify(codeVar)}, "0")))`
+    ].join('\n')
+    for (const name of ['translation-review.py', 'compose-wait-check.py', 'runner-isolation-report.py']) {
+      writeFileSync(join(scripts, name), real(name) + '\n')
+    }
+    writeFileSync(join(scripts, 'ci-evidence.py'), [
+      'import os, sys',
+      `with open(${JSON.stringify(log)}, "a") as f: f.write("ci-evidence " + " ".join(sys.argv[1:]) + "\\n")`,
+      'proof = sys.argv[sys.argv.index("--proof") + 1]',
+      'print("ci-evidence: " + proof + " : done" if os.environ.get("FAKE_FAIL") != proof else "ci-evidence: " + proof + " : refused", file=sys.stderr if os.environ.get("FAKE_FAIL") == proof else sys.stdout)',
+      'sys.exit(1 if os.environ.get("FAKE_FAIL") == proof else 0)'
+    ].join('\n') + '\n')
+    writeFileSync(join(scripts, 'ci-screenshots.py'), [
+      'import sys',
+      'if "fetch" in sys.argv:',
+      ...fake('ci-screenshots', 'FAKE_SHOTS_CODE').split('\n').map((l) => '    ' + l),
+      real('ci-screenshots.py')
+    ].join('\n') + '\n')
+    const calls = () => {
+      try { return readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) } catch { return [] }
+    }
+    return { scripts, calls }
+  }
+
+  test('story #350: --fetch-ci needs a token, fetches the missing CI set and proofs, never replaces an imported set', () => withRepo(({ dir, ci, status }) => {
+    const { scripts, calls } = fakeScripts(dir)
+    const run = (env, ...args) => spawnSync('python3', ['-I', SCRIPT, '--root', dir, '--screenshots', join(dir, 'e2e', '__screenshots__'),
+      '--scripts', scripts, ...args], { encoding: 'utf8', env: { ...process.env, GITHUB_TOKEN: '', ...env } })
+    const TOKEN = 'secret-token-350'
+
+    // sans jeton : refus AVANT tout appel
+    const noToken = run({}, '--fetch-ci')
+    assert.equal(noToken.status, 2)
+    assert.match(noToken.stderr, /GITHUB_TOKEN absent/)
+    assert.deepEqual(calls(), [])
+    // exclusif de --record
+    assert.equal(run({ GITHUB_TOKEN: TOKEN }, '--fetch-ci', '--record', '--reviewer', 'Marie', '--notes', 'ok').status, 2)
+    assert.deepEqual(calls(), [])
+
+    // rien d'importé : le jeu CI puis chaque preuve manquante, sortie JSON intacte, jeton jamais affiché
+    const all = run({ GITHUB_TOKEN: TOKEN }, '--fetch-ci', '--json')
+    assert.equal(all.status, 0, all.stderr)
+    assert.equal(JSON.parse(all.stdout).actions.length, 3)
+    assert.deepEqual(calls().map((c) => c.split(' ').slice(0, 2).join(' ')),
+      ['ci-screenshots --screenshots', 'ci-evidence fetch', 'ci-evidence fetch'])
+    assert.match(calls()[0], / fetch --sheet-out /)
+    assert.match(calls()[1], /--proof compose-wait --root /)
+    assert.match(calls()[2], /--proof runner-isolation --root /)
+    assert.match(all.stderr, /compose-wait récupéré[\s\S]*runner-isolation récupéré/)
+    assert.ok(!(all.stdout + all.stderr).includes(TOKEN))
+
+    // une étape refusée n'empêche pas les suivantes ; code 1
+    const failing = run({ GITHUB_TOKEN: TOKEN, FAKE_FAIL: 'compose-wait' }, '--fetch-ci')
+    assert.equal(failing.status, 1)
+    assert.match(failing.stdout, /compose-wait refusé\nci-evidence: compose-wait : refused/)
+    assert.match(failing.stdout, /runner-isolation récupéré/)
+    assert.equal(calls().length, 6)
+
+    // un jeu CI importé (en relecture) n'est jamais remplacé : seule la récupération des preuves a lieu
+    assert.equal(ci('import', '--zip', zip(dir)).status, 0)
+    const imported = run({ GITHUB_TOKEN: TOKEN }, '--fetch-ci')
+    assert.equal(imported.status, 0, imported.stderr)
+    assert.match(imported.stdout, /ci-screenshots sauté : jeu CI déjà importé \(in-progress\) : jamais remplacé/)
+    assert.deepEqual(calls().slice(6).map((c) => c.split(' ')[0]), ['ci-evidence', 'ci-evidence'])
+    // le tableau habituel suit la récupération
+    assert.match(imported.stdout, /relecture\(s\) humaine\(s\) restante\(s\)/)
+    assert.equal(status().status, 0)
+  }))
+
+  test('story #350: fetch_steps skips valid proofs and any already imported CI set (pure)', () => {
+    const r = spawnSync('python3', ['-I', '-c', [
+      'import importlib.util, json, sys',
+      's = importlib.util.spec_from_file_location("h", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)',
+      'p = [{"id": "compose-wait", "state": "valid"}, {"id": "runner-isolation", "state": "stale"}, {"id": "runner-containers", "state": "stale"}]',
+      'print(json.dumps([m.fetch_steps("no-set", p), m.fetch_steps("reviewed", []), m.fetch_code({}), m.fetch_code({"a": 0, "b": 1})]))'
+    ].join('\n'), SCRIPT], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const [some, none, empty, failed] = JSON.parse(r.stdout)
+    assert.deepEqual(some, [['ci-screenshots', true, null], ['compose-wait', false, 'preuve déjà valide'], ['runner-isolation', true, null]])
+    assert.deepEqual(none.map((s) => s[1]), [false, true, true])
+    assert.match(none[0][2], /jamais remplacé/)
+    assert.equal(empty, 0)
+    assert.equal(failed, 1)
+  })
 })

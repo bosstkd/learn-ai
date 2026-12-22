@@ -343,7 +343,9 @@ describe.each(THEMES)('screens of story #151 in the %s theme', (theme) => {
     const label = second.closest('label')
     expect(getComputedStyle(label).boxShadow).not.toBe('none')
     // choix sélectionné marqué (liseré de la couleur primaire), distinct d'un choix non sélectionné
-    expect(getComputedStyle(label).borderTopColor).not.toBe(getComputedStyle(first.closest('label')).borderTopColor)
+    // (transition border-color : la couleur calculée n'évolue qu'au fil de l'animation, on attend sa fin)
+    await vi.waitFor(() => expect(getComputedStyle(label).borderTopColor)
+      .not.toBe(getComputedStyle(first.closest('label')).borderTopColor), { timeout: 2000 })
     // réponse courte : champ atteint au clavier, focus visible aussi
     await root.querySelector('[data-test="exam-goto-3"]').click()
     await settle()
