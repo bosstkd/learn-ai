@@ -10,7 +10,8 @@ Fait passer le code de l'apprenant aux tests CACHÉS d'un exercice et écrit UNE
   3. fait exécuter le code de l'apprenant et les tests dans DEUX interpréteurs (story #302, voir plus bas) ;
   4. écrit sur la sortie standard : "@@learnai-validation@@ <jeton> <json>" où json =
      {"load": STATUT, "tests": [STATUT, …]} (même ordre que les tests), STATUT parmi PASSED, ASSERTION, EXCEPTION,
-     TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR.
+     TIMEOUT, MEMORY_LIMIT, SYNTAX_ERROR ; story #351 : + "libraryLoadMs" (entier) quand le code nomme une
+     bibliothèque tierce = temps passé par le juge à attendre leur chargement (mesure relevée par le runner-service).
 
 Story #254 : "details": true dans la charge (tests VISIBLES d'un exercice noté, jamais les tests cachés) ajoute au
 json "loadMessage", "messages" (un par test, null si réussi : message de l'assertion ou type de l'exception) et
@@ -74,6 +75,8 @@ THIRD_PARTY_MODULES = ("numpy", "pandas", "scipy", "sklearn")
 PRELOAD_TIMEOUT_MESSAGE = "Time limit exceeded while loading the libraries."
 # Story #339 : budget du chargement des bibliothèques tierces, EN PLUS de l'échéance des tests (plafond).
 MAX_PRELOAD_MS = 5000
+# Story #351 : durée mesurée du chargement des bibliothèques tierces portée par la ligne signée ("libraryLoadMs").
+MAX_LIBRARY_LOAD_MS = 10 ** 7
 MAX_REPORT_BYTES = 256 * 1024
 PR_SET_DUMPABLE = 4
 MAX_MESSAGE = 300
@@ -192,14 +195,18 @@ def describe(error, status, type_=type, str_=str, len_=len, assertion=ASSERTION,
     return ("The result is not the expected one." if status == assertion else name)[:limit]
 
 
-def result_line(token, load, tests, details=None, marker=MARKER, statuses=STATUSES, quote=escape):
+def result_line(token, load, tests, details=None, marker=MARKER, statuses=STATUSES, quote=escape, load_ms=None,
+                max_load_ms=MAX_LIBRARY_LOAD_MS):
     """Ligne signée, sans json ni constante globale lue à l'appel (valeurs liées à la définition). Pur.
 
     details (story #254) : {"loadMessage": str|None, "messages": [str|None], "output": str, "outputTruncated": bool}.
+    load_ms (story #351) : durée du chargement des bibliothèques tierces (entier 0..MAX_LIBRARY_LOAD_MS) ou None.
     """
     for status in (load, *tests):
         if status not in statuses:
             raise ValueError(status)
+    if load_ms is not None and (type(load_ms) is not int or not 0 <= load_ms <= max_load_ms):
+        raise ValueError(load_ms)
     body = '{"load":"' + load + '","tests":[' + ",".join('"' + s + '"' for s in tests) + "]"
     if details is not None:
         def text(value):
@@ -208,6 +215,8 @@ def result_line(token, load, tests, details=None, marker=MARKER, statuses=STATUS
                  + ',"messages":[' + ",".join(text(m) for m in details["messages"]) + "]"
                  + ',"output":' + quote(details["output"])
                  + ',"outputTruncated":' + ("true" if details["outputTruncated"] else "false"))
+    if load_ms is not None:
+        body += ',"libraryLoadMs":' + str(load_ms)
     return marker + " " + token + " " + body + "}\n"
 
 
@@ -310,6 +319,9 @@ def parse_worker_report(data, nonce, count, details):
         return None
     if not isinstance(body, dict):
         return None
+    if "libraryLoadMs" in body:  # story #351 : mesure facultative, strictement typée
+        if _load_ms(body.pop("libraryLoadMs")) is None:
+            return None
     load, tests = body.get("load"), body.get("tests")
     if load not in STATUSES or not isinstance(tests, list) or len(tests) != count:
         return None
@@ -326,6 +338,29 @@ def parse_worker_report(data, nonce, count, details):
     extra = {"loadMessage": load_message, "messages": messages, "output": output[:MAX_OUTPUT],
              "outputTruncated": truncated}
     return load, tests, extra
+
+
+def _load_ms(value):
+    """Story #351 (pur) : durée de chargement valide (entier 0..MAX_LIBRARY_LOAD_MS, jamais un booléen) ou None."""
+    return value if type(value) is int and 0 <= value <= MAX_LIBRARY_LOAD_MS else None
+
+
+def parse_worker_load_ms(data, nonce):
+    """Story #351 (pur) : "libraryLoadMs" de l'UNIQUE ligne du rapport de l'exécutant portant ce nonce (None si
+    absente, invalide ou ligne introuvable). À n'utiliser qu'après parse_worker_report (contrôle complet)."""
+    try:
+        text = data.decode("ascii")
+    except (UnicodeDecodeError, AttributeError):
+        return None
+    prefix = MARKER + " " + nonce + " "
+    lines = [line for line in text.split("\n") if line.startswith(prefix)]
+    if len(lines) != 1:
+        return None
+    try:
+        body = json.loads(lines[0][len(prefix):])
+    except ValueError:
+        return None
+    return _load_ms(body.get("libraryLoadMs")) if isinstance(body, dict) else None
 
 
 def timed_out_report(count, details):
@@ -660,7 +695,16 @@ def judge_frame(kind, index, columns, state=None):
     """Story #327 : table pandas DU JUGE d'après une table transmise par valeur (None sans pandas => référence)."""
     if judge_module("pandas", state) is None or judge_module("numpy", state) is None:
         return None
-    return protocol.pandas_object(kind, index, columns)
+    # story #351 : construite par le pandas DU JUGE à partir de valeurs simples déjà contrôlées (aucun code de
+    # l'apprenant) ; crochet suspendu le temps de lire les données de fuseau (tzdata) au besoin
+    armed = state["armed"] if state is not None else False
+    if state is not None:
+        state["armed"] = False
+    try:
+        return protocol.pandas_object(kind, index, columns)
+    finally:
+        if state is not None:
+            state["armed"] = armed
 
 
 def host_modules(message):
@@ -671,11 +715,11 @@ def host_modules(message):
     return [name for name in THIRD_PARTY_MODULES if name in message[1]]
 
 
-def wait_for_host(channel, budget, load=None):
+def wait_for_host(channel, budget, load=None, announced=None):
     """Story #327 : JUGE, avant le crochet et hors du délai d'un test : attend l'annonce de l'hôte, charge SA copie
     des bibliothèques nommées par le code (l'hôte charge les siennes en même temps), puis attend que l'hôte ait fini.
     Au plus `budget` secondes (échéance globale + budget de chargement, story #339) : True si prêt, False si le délai
-    est dépassé ; `LearnerGone` si l'hôte a disparu."""
+    est dépassé ; `LearnerGone` si l'hôte a disparu. Story #351 : `announced` (liste) reçoit les noms annoncés."""
     load = load if load is not None else preload
     set_handler, sigalrm = signal.signal, signal.SIGALRM
     previous = set_handler(sigalrm, signal.default_int_handler)
@@ -687,6 +731,8 @@ def wait_for_host(channel, budget, load=None):
                 continue
             names = host_modules(message)
             if names is not None:
+                if announced is not None:
+                    announced.extend(names)
                 load(names)
             elif message[0] == "ready":
                 return True
@@ -872,10 +918,13 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
     begun = time.monotonic()
     preload(named_modules("\n".join(tests)))  # bibliothèques tierces des tests : avant le crochet
     channel = protocol.Channel(channel_in, channel_out, MAX_OUTPUT)
+    announced = []
     try:
-        ready = wait_for_host(channel, deadline + allowance - (time.monotonic() - begun))
+        ready = wait_for_host(channel, deadline + allowance - (time.monotonic() - begun), announced=announced)
     except protocol.LearnerGone:
         return 1
+    # story #351 : temps RÉELLEMENT passé à charger les bibliothèques (mesuré à chaque validation, pas seulement en CI)
+    load_ms = min(int((time.monotonic() - begun) * 1000), MAX_LIBRARY_LOAD_MS) if announced else None
     # story #327 : le chargement ne compte jamais dans le délai d'un test ; story #339 : il est pris d'abord sur son
     # budget propre (preloadMs), seul l'excédent réduit l'échéance des tests
     deadline = remaining_deadline(deadline, time.monotonic() - begun, allowance)
@@ -884,7 +933,8 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
         if details:
             extra = {"loadMessage": PRELOAD_TIMEOUT_MESSAGE, "messages": [None] * len(tests), "output": "",
                      "outputTruncated": False}
-        protocol.write_all(report_fd, result_line(nonce, TIMEOUT, [TIMEOUT] * len(tests), extra).encode("ascii"))
+        protocol.write_all(report_fd, result_line(nonce, TIMEOUT, [TIMEOUT] * len(tests), extra,
+                                                  load_ms=load_ms).encode("ascii"))
         return 0
     link = protocol.JudgeLink(channel, snapshot, lambda name: judge_module(name, state),
                               lambda dtype, shape, values: judge_array(dtype, shape, values, state),
@@ -929,7 +979,7 @@ def judge(request_fd, nonce, report_fd, control_fd, channel_in, channel_out, std
         output, truncated = channel.output_text()
         extra = {"loadMessage": messages[0], "messages": messages[1:1 + len(statuses)],
                  "output": output[:MAX_OUTPUT], "outputTruncated": truncated or len(output) > MAX_OUTPUT}
-    protocol.write_all(report_fd, line_of(nonce, load, statuses, extra).encode("ascii"))
+    protocol.write_all(report_fd, line_of(nonce, load, statuses, extra, load_ms=load_ms).encode("ascii"))
     return 0
 
 
@@ -1051,7 +1101,8 @@ def main(argv, stdin, stdout_fd=1, stderr_fd=2):
     if report is None:
         return 1
     load, statuses, extra = report
-    os.write(stdout_fd, result_line(token, load, statuses, extra).encode("ascii"))
+    load_ms = None if timed_out else parse_worker_load_ms(data, nonce)
+    os.write(stdout_fd, result_line(token, load, statuses, extra, load_ms=load_ms).encode("ascii"))
     return 0
 
 

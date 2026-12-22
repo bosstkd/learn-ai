@@ -11,7 +11,7 @@
 | Bac à sable | Python 3.12 (`sandbox/`) | Exécute le code Python des exercices de code, sans réseau ; joint par une file de fichiers |
 | Service d'exécution | Spring Boot 3.5, Java 17 (`runner-service/`) | Service INTERNE : exécute un programme Python dans un conteneur Docker neuf et jetable par exécution (image `learnai-python-runner`) |
 | Proxy du socket Docker | Python 3.12 (`docker-proxy/`) | Seul accès au socket Docker ; ne relaie que create, start, wait, logs et delete des conteneurs d'exécution |
-| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.7.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
+| Image d'exécution | Python 3.12 slim (`python-runner/`) | `learnai-python-runner:1.8.0` : numpy, pandas, scikit-learn figés, utilisateur 65534 |
 
 Flux : navigateur → Nginx (`web`) → `/api/*` → Spring Boot (`backend`) → MongoDB (`mongo`). Exercices de code : `backend` → volume `sandbox-queue` (file de fichiers) ← `sandbox` (aucun réseau joignable). Moteur d'exécution Python : `backend` → réseau interne `runner-api` → `runner` → réseau interne `runner-docker` → `docker-proxy` → socket Docker → conteneur jetable (aucun réseau).
 
@@ -477,7 +477,7 @@ Validation par tests cachés (story #251) : `POST /api/exercises/{id}/validate` 
 service -> conteneur créé avec le point d'entrée `python3 -I -B /opt/learnai/validate.py` (seul autre point d'entrée
 admis par le proxy), `OpenStdin` + `StdinOnce`, attaché par `POST /containers/<nom>/attach?stream=1&stdin=1`
 (opération `attach` du proxy : entrée standard SEULEMENT, connexion détournée relayée) AVANT `start` ; le jeton est
-écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais (image 1.7.0, stories #302, #325, #327 et #339)
+écrit sur l'entrée standard, la charge (code, tests, délais) passe en argument. Le harnais (image 1.8.0, stories #302, #325, #327, #339 et #351)
 fonctionne en QUATRE processus, créés AVANT la lecture du jeton : le SUPERVISEUR (`validate.py`, jeton, non
 « dumpable ») ; l'HÔTE DES APPRENANTS, qui reçoit le CODE seul et crée sur demande un processus APPRENANT neuf
 (crochet d'audit, sorties vers `/dev/null`, `__main__` retiré) qui exécute ce code puis répond aux opérations du
@@ -493,14 +493,20 @@ l'hôte annonce ces bibliothèques au juge (message `modules`), qui charge en m�
 story #339) : seul son excédent est retiré de l'échéance des tests, et un conteneur de validation vit au plus
 `RUNNER_TIMEOUT` + ce budget (budget et échéance dépassés : tous les tests `TIMEOUT`, message « Time limit exceeded
 while loading the libraries. »). Le temps réel de chargement de pandas + scikit-learn sous 0,5 CPU est MESURÉ par le
-job CI `python-runner` (`libraryLoadMs`) et conservé dans le rapport et le registre d'isolation. Celle nommée par les tests (ou par le code, vue par les tests)
+job CI `python-runner` (`libraryLoadMs`) et conservé dans le rapport et le registre d'isolation ; il l'est aussi EN
+SERVICE : la ligne signée porte `libraryLoadMs` (temps passé par le juge à attendre le chargement) dès que le code
+nomme une bibliothèque tierce, relevé par le runner-service à chaque validation et exposé par sa santé (`preload`,
+90e centile comparé au budget, WARN à chaque dépassement). Celle nommée par les tests (ou par le code, vue par les tests)
 est celle DU JUGE : modifier `numpy.array_equal` depuis le code de l'apprenant ne fausse pas le score ; un tableau
 numpy passe par valeur, et (story #327) une DataFrame ou une Series pandas aux valeurs simples (colonnes numériques
 numpy ou « object » de valeurs simples, index et noms simples) aussi : elle devient une table du pandas DU JUGE
 (`pandas.testing.assert_frame_equal`, `DataFrame.equals` du juge) ; story #339 : les colonnes et index de dates ou
 de durées sans fuseau (entiers int64, NaT compris) et les colonnes de catégories de valeurs simples (codes,
-catégories, ordonné) passent aussi par valeur ; une table d'un autre type (dates avec fuseau, types « nullable » de
-pandas, objets) reste une référence. Juge et apprenant parlent le protocole commun
+catégories, ordonné) passent aussi par valeur ; story #351 : les dates AVEC un fuseau nommé (instants UTC en int64 +
+nom IANA du fuseau, reconstruites par `tz_localize("UTC").tz_convert(fuseau)`) et les colonnes « nullables » de
+pandas (`Int8`..`Int64`, `UInt8`..`UInt64`, `Float32`/`Float64`, `boolean`, valeur absente = `None` puis `pd.NA`)
+aussi ; une table d'un autre type (fuseau à décalage fixe sans nom, objets non simples, chaînes « string »,
+périodes...) reste une référence, comme un modèle scikit-learn ou une instance d'une classe de l'apprenant. Juge et apprenant parlent le protocole commun
 `judge_protocol.py` (identique à celui du bac à sable). Le juge envoie son rapport, signé d'un nonce, par un tube ; le
 superviseur tue tout à l'échéance (+ 0,4 s : un test qui bloque SIGALRM n'y échappe pas, résultat `TIMEOUT`), relit
 le rapport avec son propre module `json` (une seule ligne au nonce exact, statuts connus, nombre de tests, types) et

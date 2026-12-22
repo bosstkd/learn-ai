@@ -121,7 +121,7 @@ class RunControllerTest {
         mvc.perform(get("/api/health")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.docker").value("UP"))
-                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.7.0"))
+                .andExpect(jsonPath("$.image").value("learnai-python-runner:1.8.0"))
                 .andExpect(jsonPath("$.maxConcurrent").value(4));
         engine.available = false;
         mvc.perform(get("/api/health")).andExpect(status().isOk()).andExpect(jsonPath("$.docker").value("UNAVAILABLE"));
@@ -179,5 +179,21 @@ class RunControllerTest {
                 .map(b -> ((java.util.List<?>) b.get("Cmd")).get(0).toString())
                 .filter(p -> p.contains("x = 1")).findFirst().orElseThrow();
         assertThat(payload).contains("\"details\":true");
+    }
+
+    @Test
+    void storyThreeHundredFiftyOneTheLoadTimeOfEachValidationIsMeasuredAgainstItsBudget() throws Exception {
+        String token = "ef".repeat(32);
+        engine.behaviour = payload -> FakeDockerEngine.Outcome.exit(0, "@@learnai-validation@@ " + token
+                + " {\"load\":\"PASSED\",\"tests\":[\"PASSED\"],\"libraryLoadMs\":6200}\n", "");
+        mvc.perform(post("/api/validations").header(RunnerAuthentication.HEADER, TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"import pandas\",\"tests\":[\"def test_a():\\n    assert 1\"],"
+                                + "\"token\":\"" + token + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/health")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.preload.budgetMs").value(5000))
+                .andExpect(jsonPath("$.preload.lastMs").value(6200))
+                .andExpect(jsonPath("$.preload.withinBudget").value(false));
     }
 }

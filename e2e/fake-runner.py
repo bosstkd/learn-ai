@@ -109,6 +109,10 @@ def handler(timeout):
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
+            # Réponse HTTP/1.0 : la connexion est fermée après la réponse. Le dire EXPLICITEMENT, sinon le client
+            # HTTP du JDK (backend) la remet dans son pool et la requête POST suivante échoue au hasard
+            # (« header parser received no bytes » => service jugé indisponible).
+            self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(data)
 

@@ -352,6 +352,7 @@ class PreloadBudgetTest(unittest.TestCase):
         self.assertEqual((report["load"], report["tests"]), ("TIMEOUT", ["TIMEOUT"]), result.stderr)
         # avec un budget de chargement de 3 s : l'échéance de 1 s reste entière pour les tests
         report, result = self.run_with_budget(code, tests, folder, preload_ms=3000)
+        self.assertGreaterEqual(report.pop("libraryLoadMs"), 1000)  # story #351 : chargement mesuré (1,2 s)
         self.assertEqual(report, {"load": "PASSED", "tests": ["PASSED"]}, result.stderr)
 
     def run_with_budget(self, code, tests, folder, preload_ms):

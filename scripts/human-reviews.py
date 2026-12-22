@@ -34,6 +34,14 @@ seulement si les contrôles de conteneur (`CONTAINER_CHECKS` de runner-isolation
 Elles sont informatives ici (--strict ne porte que sur les relectures humaines ; devpilot-verify les exige séparément
 pour une diffusion publique).
 
+--fetch-ci (story #350) RÉCUPÈRE en une fois ce que seuls de vrais passages de la CI produisent, par l'API GitHub
+(GITHUB_TOKEN « actions: read », jamais affiché ; absent => code 2 avant tout appel) : jeu de captures CI
+(`ci-screenshots.py fetch`, SEULEMENT s'il n'y en a pas encore : un jeu importé, en relecture ou relu n'est jamais
+remplacé) puis chaque preuve non valide (`ci-evidence.py fetch --proof compose-wait|runner-isolation`, qui contrôle
+passage, rapport et sources) ; une étape refusée n'empêche pas les suivantes (code 1). Rien n'est committé ni coché :
+relire, cocher la fiche du jeu CI, `--record`, puis committer `e2e/tests/__screenshots__/ci/` et `acceptance/`.
+Compatible avec --prepare (récupération d'abord : la fiche du jeu importé est écrite), exclusif de --record.
+
 Code 0 ; avec --strict, 1 si une action n'est pas `done` ; 2 si un des scripts d'outillage échoue. Sans --prepare ni
 --record, ne modifie rien.
 """
@@ -110,7 +118,8 @@ def _ci_screenshots(progress, sheet):
     if state == 'no-set':
         return {**action, 'state': NOT_STARTED,
                 'next': 'lancer le job e2e de la CI avec « update_screenshots », puis '
-                        f'{CI} fetch (ou import --zip FICHIER)'}
+                        f'{CI} fetch (ou import --zip FICHIER ; avec les preuves CI : GITHUB_TOKEN=… '
+                        'python3 scripts/human-reviews.py --fetch-ci)'}
     if state == 'ready':
         return {**action, 'state': READY,
                 'next': f'{CI} review --sheet {sheet} {HUMAN}, puis committer e2e/tests/__screenshots__/ci/'}
@@ -273,7 +282,8 @@ def handoff(actions, sheets, ci_sheet, proofs=()):
     if proofs:
         lines += ['## Preuves CI conservées dans le dépôt', '',
                   'Produites seulement par un vrai passage de la CI (DevPilot n\'a pas Docker) : à enregistrer puis '
-                  'committer par une personne.', '']
+                  'committer par une personne. Récupération en une fois (jeu de captures CI absent compris) : '
+                  '`GITHUB_TOKEN=… python3 scripts/human-reviews.py --fetch-ci`.', '']
         for p in proofs:
             lines.append(f"- {PROOF_TITLES[p['id']]} : {p['state']}"
                          + (f" ; prochaine étape : {p['next']}" if p['next'] else ''))
@@ -294,6 +304,51 @@ def _prepare(scripts, root, sheets, screenshots, ci_sheet):
         if r.returncode != 0:
             raise ToolFailed(f'ci-screenshots.py sheet : code {r.returncode}\n{r.stderr.strip()}')
     return tr.stdout.strip()
+
+
+FETCH_PROOFS = ('compose-wait', 'runner-isolation')
+
+
+def fetch_steps(ci_state, proofs):
+    """Étapes de --fetch-ci (pur) : [(id, à faire, motif si sautée)].
+
+    Le jeu CI n'est récupéré que s'il est absent (`no-set`) : en remplacer un déjà importé effacerait une relecture en
+    cours ou faite. Une preuve n'est récupérée que si elle n'est pas `valid` (`runner-containers` en découle)."""
+    states = {p['id']: p['state'] for p in proofs}
+    steps = [('ci-screenshots', ci_state == 'no-set',
+              None if ci_state == 'no-set' else f'jeu CI déjà importé ({ci_state}) : jamais remplacé ici')]
+    for pid in FETCH_PROOFS:
+        state = states.get(pid, 'missing')
+        steps.append((pid, state != 'valid', None if state != 'valid' else 'preuve déjà valide'))
+    return steps
+
+
+def fetch_code(results):
+    """Code de --fetch-ci d'après les codes des étapes lancées (pur) : 0 tout réussi, 1 sinon."""
+    return 0 if all(code == 0 for code in results.values()) else 1
+
+
+def _fetch_ci(args, root, ci_sheet):
+    """Lance les étapes de --fetch-ci ; renvoie {étape: code} (lève ToolFailed si l'état est illisible)."""
+    ci = [os.path.join(args.scripts, 'ci-screenshots.py')] + (
+        ['--screenshots', args.screenshots] if args.screenshots else [])
+    ci_state = _tool_json(ci + ['progress', '--json', '--sheet', ci_sheet])['state']
+    out = sys.stderr if args.json else sys.stdout  # --json : la sortie standard reste du JSON
+    results = {}
+    for step, todo, reason in fetch_steps(ci_state, _ci_proofs(args.scripts, root)):
+        if not todo:
+            print(f'human-reviews: --fetch-ci : {step} sauté : {reason}', file=out)
+            continue
+        if step == 'ci-screenshots':
+            command = [*ci, 'fetch', '--sheet-out', ci_sheet]
+        else:
+            command = [os.path.join(args.scripts, 'ci-evidence.py'), 'fetch', '--proof', step, '--root', root]
+        r = subprocess.run([sys.executable, '-I', *command], capture_output=True, text=True)
+        results[step] = r.returncode
+        output = (r.stdout + r.stderr).strip()
+        print(f"human-reviews: --fetch-ci : {step} {'récupéré' if r.returncode == 0 else 'refusé'}"
+              + (f'\n{output}' if output else ''), file=out)
+    return results
 
 
 def _tool_json(args):
@@ -339,7 +394,16 @@ def main(argv=None):
     parser.add_argument('--reviewer', help='nom de l\'expert (avec --record)')
     parser.add_argument('--notes', help='notes de relecture (avec --record)')
     parser.add_argument('--date', help='date de relecture AAAA-MM-JJ (avec --record, défaut aujourd\'hui)')
+    parser.add_argument('--fetch-ci', action='store_true',
+                        help='récupérer le jeu de captures CI et les preuves CI manquants (story #350)')
     args = parser.parse_args(argv)
+    if args.fetch_ci:
+        if args.record:
+            parser.error('--fetch-ci et --record sont exclusifs')
+        if not os.environ.get('GITHUB_TOKEN', '').strip():
+            print('human-reviews: --fetch-ci refusé : GITHUB_TOKEN absent (jeton avec le droit « actions: read »)',
+                  file=sys.stderr)
+            return 2
     if args.record:
         if args.prepare:
             parser.error('--record et --prepare sont exclusifs')
@@ -350,6 +414,13 @@ def main(argv=None):
     root = os.path.abspath(args.root)
     sheets = args.sheets or os.path.join(root, 'review-sheets', 'translations')
     ci_sheet = args.ci_sheet or _default_ci_sheet(root, args.screenshots)
+    fetched = 0
+    if args.fetch_ci:
+        try:
+            fetched = fetch_code(_fetch_ci(args, root, ci_sheet))
+        except ToolFailed as e:
+            print(f'human-reviews: échec de la récupération : {e}', file=sys.stderr)
+            return 2
     if args.prepare:
         try:
             prepared = _prepare(args.scripts, root, sheets, args.screenshots, ci_sheet)
@@ -414,7 +485,7 @@ def main(argv=None):
                 print(f"                  -> {p['next']}")
         print(f'human-reviews: {len(pending)} relecture(s) humaine(s) restante(s) sur {len(actions)} '
               + ('(diffusion publique refusée d\'ici là)' if pending else '(toutes inscrites)'))
-    return 1 if args.strict and pending else 0
+    return 1 if (args.strict and pending) or fetched else 0
 
 
 if __name__ == '__main__':
